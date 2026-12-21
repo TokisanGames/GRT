@@ -9,7 +9,7 @@
 ## which shaders read with xe_gtao.gdshaderinc and feed into AO, so it only
 ## darkens ambient light. Each view writes there right before its own opaque
 ## pass, so split-screen and picture-in-picture views each get their own
-## occlusion. In MULTIPLY mode it darkens the rendered image after
+## occlusion. In MULTIPLY mode it darkens the rendered image before
 ## transparents instead, which works with any material, StandardMaterial3D
 ## included. Renderers without compositor effects leave the texture white.
 class_name XeGTAOEffect
@@ -60,6 +60,7 @@ var _rd: RenderingDevice
 var _shaders: Dictionary = {}
 var _pipelines: Dictionary = {}
 var _sampler: RID
+var _apply_msaa: GRTAOApplyMSAA
 
 # A material binds one texture for every view, so all views and all effects
 # share the one the materials read. Each view writes its result to its
@@ -106,7 +107,10 @@ func _configure_callback() -> void:
 		effect_callback_type = EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 		access_resolved_color = false
 	else:
-		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+		# After the sky, before transparents: water, glass and fog cards then draw
+		# over the darkened scene, and refraction copies it. Later, the occlusion
+		# of what lies behind them would show through.
+		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_SKY
 		access_resolved_color = true
 
 
@@ -116,7 +120,7 @@ func _notification(what: int) -> void:
 	# Freeing a shader also frees its pipeline.
 	var rids: Array = _shaders.values()
 	rids.append(_sampler)
-	RenderingServer.call_on_render_thread(_release.bind(rids))
+	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa))
 
 
 func _initialize_compute() -> void:
@@ -144,6 +148,7 @@ func _initialize_compute() -> void:
 	sampler_state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampler_state)
+	_apply_msaa = GRTAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
@@ -225,6 +230,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if apply_mode == ApplyMode.MULTIPLY:
 		_dispatch("apply", [_image(0, buffers.get_color_layer(0, false)), _sampled(1, source), _sampled(2, view_depth), _uniform_buffer(3, scene_buffer)],
 				_push([size.x, size.y, 0.0, 0.0]), size)
+		_apply_msaa.apply(buffers, source)
 	elif _shared == _published:
 		_dirty = true
 
@@ -318,8 +324,10 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array) -> void:
+static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if apply_msaa != null:
+		apply_msaa.free_resources()
 	for rid: RID in rids:
 		if rid.is_valid():
 			rd.free_rid(rid)

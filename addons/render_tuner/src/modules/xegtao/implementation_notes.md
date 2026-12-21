@@ -20,7 +20,10 @@ Five imported compute shaders, one pipeline each:
    `XE_GTAO_OCCLUSION_TERM_SCALE` to stay in range before denoising.
 4. `xe_gtao_denoise.glsl` — edge-aware 3×3 blur driven by the depth edges;
    the last pass restores the occlusion term scale.
-5. `xe_gtao_apply.glsl` — Multiply mode: darkens resolved HDR color.
+5. `xe_gtao_apply.glsl` — Multiply mode: darkens resolved HDR color, after the
+   sky and before transparents, so occlusion doesn't show through water. With
+   MSAA, `shared/ao_apply_msaa.gd` also multiplies it into the multisampled
+   color.
 
 Quality presets are `(slices, steps)` = Low `(1,2)`, Medium `(2,2)`,
 High `(3,3)`, Ultra `(9,3)`, matching XeGTAO's presets. The effect uses

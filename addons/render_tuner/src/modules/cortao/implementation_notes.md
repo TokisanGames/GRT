@@ -24,8 +24,10 @@ Four imported compute shaders:
 
 In Materials mode the filter result is published as `cortao_texture` right
 after the depth prepass. In Multiply mode the apply pass runs after
-transparents. Both modes share the same filter output, so intensity is
-applied once, in the filter.
+the sky and before transparents, so occlusion doesn't show through water.
+With MSAA, `shared/ao_apply_msaa.gd` also multiplies it into the multisampled
+color. Both modes share the same filter output, so intensity is applied once,
+in the filter.
 
 ## Imported permutations
 

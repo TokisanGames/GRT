@@ -13,7 +13,7 @@ extends CompositorEffect
 ## pass prefilters the result. In MATERIALS mode the filter writes the global
 ## shader texture `cortao_texture` (registered by the plugin) right after the
 ## depth prepass; custom shaders read it via a .gdshaderinc include. In
-## MULTIPLY mode it darkens the rendered image after transparents instead,
+## MULTIPLY mode it darkens the rendered image before transparents instead,
 ## which works with any material, StandardMaterial3D included.
 ##
 ## Requires Forward+ and a GPU with integer-texture Sample/Gather support
@@ -76,6 +76,7 @@ var _pipelines: Dictionary = {}  # name -> RID
 var _main_permutation := Vector2i(-1, -1)  # (sample_count, ray_count)
 var _sampler_border: RID  # nearest, clamp-to-border (0u) for the packed data
 var _sampler_clamp: RID  # nearest, clamp-to-edge for the lookup table
+var _apply_msaa: GRTAOApplyMSAA
 
 ## Render-thread textures of the last view rendered, for debugging.
 var debug_textures: Dictionary = {}
@@ -111,6 +112,7 @@ func _init() -> void:
 			push_error("CORTAO: failed to load shader %s (import the addon first)" % path)
 			continue
 		_files[shader_name] = file
+	_files["ao_apply_msaa"] = load(base.path_join("../../../shared/ao_apply_msaa.glsl"))
 	for ray_count_option: int in LOOKUP_TABLES:
 		var path: String = base.path_join("tables").path_join(LOOKUP_TABLES[ray_count_option][0])
 		if FileAccess.file_exists(path):
@@ -136,7 +138,10 @@ func _configure_callback() -> void:
 		effect_callback_type = EFFECT_CALLBACK_TYPE_PRE_OPAQUE
 		access_resolved_color = false
 	else:
-		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
+		# After the sky, before transparents: water, glass and fog cards then draw
+		# over the darkened scene, and refraction copies it. Later, the occlusion
+		# of what lies behind them would show through.
+		effect_callback_type = EFFECT_CALLBACK_TYPE_POST_SKY
 		access_resolved_color = true
 
 
@@ -149,7 +154,7 @@ func _notification(what: int) -> void:
 	rids.append(_sampler_clamp)
 	for rid: RID in _lut_textures.values():
 		rids.append(rid)
-	RenderingServer.call_on_render_thread(_release.bind(rids))
+	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa))
 
 
 # --- AO demo integration (schema-driven UI support) -------------------------
@@ -250,6 +255,7 @@ func _initialize_compute() -> void:
 	edge.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	edge.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler_clamp = _rd.sampler_create(edge)
+	_apply_msaa = GRTAOApplyMSAA.new(_rd, _files["ao_apply_msaa"])
 
 	# Occluder lookup tables are tiny (9-36 KiB); create one per ray count.
 	for ray_count_option: int in _lut_bytes:
@@ -402,6 +408,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 			_sampled_with(1, _sampler_border, source),
 			_tex(2, buffers.get_depth_layer(0, false)),
 		], _push([size.x, size.y, 0.0, 0.0]), size)
+		_apply_msaa.apply(buffers, source)
 	elif _shared == _published:
 		_dirty = true
 
@@ -579,8 +586,10 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array) -> void:
+static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
+	if apply_msaa != null:
+		apply_msaa.free_resources()
 	for rid: RID in rids:
 		if rid.is_valid():
 			rd.free_rid(rid)

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b2cu3kmq3wvjo"
+path="res://.godot/imported/ao_apply_msaa.glsl-64c4d72dd1bf977e1132b27a60d81890.res"
+
+[deps]
+
+source_file="res://addons/render_tuner/shared/ao_apply_msaa.glsl"
+dest_files=["res://.godot/imported/ao_apply_msaa.glsl-64c4d72dd1bf977e1132b27a60d81890.res"]
+
+[params]
+

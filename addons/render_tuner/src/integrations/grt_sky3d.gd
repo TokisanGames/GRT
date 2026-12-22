@@ -2,7 +2,7 @@ class_name GRTSky3D
 extends RefCounted
 ## Built-in integration spec for Sky3D (a WorldEnvironment subclass that owns
 ## the sky, sun and moon lights, exposure and ambient light). Its rows are
-## routed by topic into GRT's own sections, plus a Sky section for the dome,
+## routed by topic into GRT's own sections, plus a Sky3D section for the dome,
 ## clouds, time and reflections. While a Sky3D node is bound, the built-in
 ## rows it drives are superseded: Sky3D rewrites them on every update, so
 ## tuning them directly would be overwritten anyway.
@@ -29,7 +29,7 @@ static func spec() -> Dictionary:
 		},
 		"contributions": [
 			{
-				"section": {"id": "sky", "name": "Sky", "priority": 9},
+				"section": {"id": "sky3d", "name": "Sky3D", "priority": 9},
 				"keys": ["sky3d_enabled", "current_time", "minutes_per_day",
 					"game_time_enabled", "update_interval", "skydome_energy",
 					"cloud_intensity", "wind_speed", "wind_direction",

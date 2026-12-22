@@ -12,7 +12,7 @@ extends RefCounted
 
 ## The display sections in rendering-pipeline order, top to bottom: id ->
 ## name and priority. Render resolution first, then the scene content (detail,
-## lights, shadows, sky), then the lighting built on it (ambient, GI, probes),
+## lights, shadows, Sky3D), then the lighting built on it (ambient, GI, probes),
 ## the screen-space passes (GI, AO, reflections), effects (fog, the camera's
 ## depth of field and exposure, glow), the final color (tonemap, adjustments)
 ## and last
@@ -26,7 +26,7 @@ const SECTIONS: Dictionary = {
 	"detail": {"name": "Detail & textures", "priority": 1},
 	"light": {"name": "Lighting", "priority": 2, "requires": "light"},
 	"shadows": {"name": "Shadows", "priority": 3},
-	"sky": {"name": "Sky", "priority": 4},
+	"sky3d": {"name": "Sky3D", "priority": 4},
 	"ambient": {"name": "Ambient light", "priority": 5},
 	"gi": {"name": "Global Illumination", "priority": 6},
 	"voxelgi": {"name": "VoxelGI", "priority": 7, "requires": "voxel_gi"},

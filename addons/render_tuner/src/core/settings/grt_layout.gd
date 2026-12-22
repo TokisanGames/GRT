@@ -68,10 +68,33 @@ const ORDER: Dictionary = {
 	"performance": ["engine/vsync_mode", "engine/max_fps"],
 }
 
+## Row groups per section, drawn with a thin line between them: each group
+## lists its rows in order. Rows no group lists follow, as one more group.
+const GROUPS: Dictionary = {
+	"shadows": [
+		# The sun.
+		["light/shadow_enabled", "light/shadow_bias", "light/shadow_normal_bias",
+			"light/shadow_opacity", "light/shadow_blur", "light/directional_shadow_mode",
+			"light/directional_shadow_split_1", "light/directional_shadow_split_2",
+			"light/directional_shadow_split_3", "light/directional_shadow_blend_splits",
+			"light/directional_shadow_fade_start", "light/directional_shadow_max_distance",
+			"light/directional_shadow_pancake_size", "rendering/directional_shadow_size",
+			"rendering/directional_shadow_16_bits", "rendering/directional_soft_shadow_quality"],
+		# Omni and spot lights.
+		["viewport/positional_shadow_atlas_size", "viewport/positional_shadow_atlas_16_bits",
+			"rendering/positional_soft_shadow_quality"],
+		# Contact shadows (Godot 4.8+): the sun's switch and the project's settings.
+		["light/shadow_contact_shadows_allow", "light/shadow_contact_shadows_blur",
+			"rendering/contact_shadow_length", "rendering/contact_shadow_surface_thickness"],
+		["project/rendering/lights_and_shadows/multi_bounce_occlusion/enabled"],
+	],
+}
+
 
 ## The built-in layer as a dictionary (the shape the ini layer uses).
 static func defaults() -> Dictionary:
-	return {"hidden": HIDDEN, "labels": LABELS, "move": MOVE, "order": ORDER}
+	return {"hidden": HIDDEN, "labels": LABELS, "move": MOVE, "order": ORDER,
+		"groups": GROUPS}
 
 
 ## `over` merged onto `base`: hidden lists combine, other entries of `over`
@@ -82,7 +105,7 @@ static func merge(base: Dictionary, over: Dictionary) -> Dictionary:
 		if not hidden.has(id):
 			hidden.append(id)
 	var out: Dictionary = {"hidden": hidden}
-	for part: String in ["labels", "move", "order"]:
+	for part: String in ["labels", "move", "order", "groups"]:
 		var merged: Dictionary = base.get(part, {}).duplicate()
 		var extra: Variant = over.get(part, {})
 		if extra is Dictionary:
@@ -95,7 +118,7 @@ static func merge(base: Dictionary, over: Dictionary) -> Dictionary:
 
 ## Applies `layout` to the generated rows: section id -> Array of rows (each
 ## with "source" and "key"). Returns the display view in the same shape; the
-## input is not modified.
+## input is not modified. Rows of a grouped section carry "group" (its index).
 static func apply(layout: Dictionary, rows_by_section: Dictionary) -> Dictionary:
 	var hidden: Array = layout.get("hidden", [])
 	var labels: Dictionary = layout.get("labels", {})
@@ -121,6 +144,30 @@ static func apply(layout: Dictionary, rows_by_section: Dictionary) -> Dictionary
 	for section_id: String in order:
 		if out.has(section_id):
 			out[section_id] = _ordered(out[section_id], order[section_id])
+	var groups: Dictionary = layout.get("groups", {})
+	for section_id: String in groups:
+		if out.has(section_id):
+			out[section_id] = _grouped(out[section_id], groups[section_id])
+	return out
+
+
+## `rows` in the order `groups` lists them, each tagged with its group index;
+## unlisted rows follow as one last group.
+static func _grouped(rows: Array, groups: Array) -> Array:
+	var out: Array = []
+	var rest: Array = rows.duplicate()
+	for index: int in groups.size():
+		for row: Dictionary in _ordered(rest, groups[index]).slice(0, groups[index].size()):
+			if not groups[index].has("%s/%s" % [row["source"], row["key"]]):
+				break
+			var view: Dictionary = row.duplicate()
+			view["group"] = index
+			out.append(view)
+			rest.erase(row)
+	for row: Dictionary in rest:
+		var view: Dictionary = row.duplicate()
+		view["group"] = groups.size()
+		out.append(view)
 	return out
 
 

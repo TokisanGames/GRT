@@ -503,6 +503,15 @@ static func named(node: Node, base: String) -> Node:
 # --- Build helpers ---------------------------------------------------------
 
 
+## A fainter, thinner line between row groups within a section.
+func _add_group_separator(parent: Container) -> HSeparator:
+	var sep: HSeparator = named(HSeparator.new(), "Group")
+	sep.modulate = Color(1.0, 1.0, 1.0, 0.22)
+	sep.add_theme_constant_override("separation", 2)
+	parent.add_child(sep, true)
+	return sep
+
+
 func _add_separator() -> HSeparator:
 	var sep: HSeparator = named(HSeparator.new(), "Section")
 	sep.modulate = Color(1.0, 1.0, 1.0, 0.35)
@@ -851,18 +860,30 @@ func _visible_rows(meta: Dictionary, scope: String) -> Array:
 ## directly; the gate row starts a gated block that collects every following
 ## non-exempt row (collapsing while disabled). So the light section reads
 ## "Energy … Specular, [Shadows], Bias …" while SSIL reads "[Enabled], Radius …".
+## Rows tagged with a layout group get a faint line between groups; a group
+## after the gate's opens its own block, still following the gate.
 func _render_scope_rows(parent: Container, rows: Array) -> void:
+	var gate: Dictionary = {}
+	var blocks: Array[VBoxContainer] = []
 	var gated: VBoxContainer = null
+	var group: int = -1
 	for row: Dictionary in rows:
 		var exempt: bool = bool(row.get("gate_exempt", false))
-		if gated == null and bool(row.get("gate", false)):
+		var row_group: int = int(row.get("group", 0))
+		if group != -1 and row_group != group:
+			_add_group_separator(parent)
+			gated = null
+		group = row_group
+		if gate.is_empty() and bool(row.get("gate", false)):
 			# The gate row opens the gated block that follows it.
-			gated = named(VBoxContainer.new(), row["key"] + " Gated")
-			gated.add_theme_constant_override("separation", 4)
-			_render_gate(parent, gated, row)
+			gate = row
+			gated = _gated_block(gate, blocks)
+			_render_gate(parent, blocks, row)
 			parent.add_child(gated, true)
-			gated.visible = bool(_settings.get_value(row["source"], row["key"]))
 			continue
+		if gated == null and not gate.is_empty() and not exempt:
+			gated = _gated_block(gate, blocks)
+			parent.add_child(gated, true)
 		var target: Container = parent if (exempt or gated == null) else gated
 		if not _add_row_entry(target, row):
 			continue
@@ -870,9 +891,19 @@ func _render_scope_rows(parent: Container, rows: Array) -> void:
 			_add_restart_note(target)
 
 
+## A block of rows shown only while `gate` is on, added to `blocks` (every
+## block the gate toggle shows and hides).
+func _gated_block(gate: Dictionary, blocks: Array[VBoxContainer]) -> VBoxContainer:
+	var block: VBoxContainer = named(VBoxContainer.new(), gate["key"] + " Gated")
+	block.add_theme_constant_override("separation", 4)
+	block.visible = bool(_settings.get_value(gate["source"], gate["key"]))
+	blocks.append(block)
+	return block
+
+
 ## The gate toggle: writes the gate property through the facade; the gated
-## content below follows the state live.
-func _render_gate(parent: Container, gated: VBoxContainer, gate: Dictionary) -> void:
+## blocks follow the state live.
+func _render_gate(parent: Container, blocks: Array[VBoxContainer], gate: Dictionary) -> void:
 	var source: String = gate["source"]
 	var key: String = gate["key"]
 	var check := CheckButton.new()
@@ -880,12 +911,14 @@ func _render_gate(parent: Container, gated: VBoxContainer, gate: Dictionary) -> 
 	check.button_pressed = bool(_settings.get_value(source, key))
 	check.toggled.connect(func(on: bool) -> void:
 		_settings.set_value(source, key, on)
-		gated.visible = on)
+		for block: VBoxContainer in blocks:
+			block.visible = on)
 	_add_row(parent, gate["label"], check, null, key)
 	_register_refresher(check, func() -> void:
 		var on: bool = bool(_settings.get_value(source, key))
 		check.set_pressed_no_signal(on)
-		gated.visible = on)
+		for block: VBoxContainer in blocks:
+			block.visible = on)
 
 
 ## Renders one schema row of any type through the facade. Returns false when

@@ -259,12 +259,23 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	hotkey_row.add_child(_hotkey_button, true)
 	settings_content.add_child(hotkey_row, true)
 	refresh_hotkey_label()
+	var scopes_check: CheckButton = _toggle_row(settings_content, "Show scopes",
+		func() -> bool: return bool(_prefs.get_value("scopes", true)),
+		func(on: bool) -> void: _prefs.set_value("scopes", on))
+	scopes_check.tooltip_text = "Shows the scopes turned on below, or hides them all."
+	for id: String in GRTScopes.IDS:
+		var key: String = "scope_" + id
+		var scope_check: CheckButton = _toggle_row(settings_content, GRTScopes.LABELS[id] + " scope",
+			func() -> bool: return bool(_prefs.get_value(key, false)),
+			func(on: bool) -> void: _prefs.set_value(key, on))
+		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
+				+ "with the panel and in the HUD + scopes view (F12)."
 	_sections_parent = _box
 	add_extra_control(tuner_box)
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
-	keys.text = ("(%s) close · (F12) panel / HUD / hidden · (R)eset pose · "
+	keys.text = ("(%s) close · (F12) panel / HUD + scopes / HUD / hidden · (R)eset pose · "
 			+ "(1-0) profile · Ctrl+(1-0) save to profile · (Tab/Shift+Tab) next/previous profile · Ctrl+Z undo · Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()
 	keys.add_theme_font_size_override("font_size", 11)
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -49,8 +49,10 @@ var scene: GRTScene
 var camera: GRTFlyCamera
 var panel: GRTPanel
 var hud: GRTHud
-## What the session shows; F12 cycles through them.
-enum View { PANEL, HUD, HIDDEN }
+var scopes: GRTScopes
+## What the session shows; F12 cycles through them. The video scopes that are
+## on show with the panel and with HUD_SCOPES.
+enum View { PANEL, HUD_SCOPES, HUD, HIDDEN }
 var view: View = View.PANEL
 var _mouse_captured: bool = false
 var _save_queued: bool = false
@@ -231,6 +233,8 @@ func _refresh_scene_refs() -> bool:
 		attrs_changed = camera.sync_from_host(scene.host_camera)
 		scene.camera_override = camera
 	var changed: bool = autoload.retarget()
+	if scopes != null:
+		scopes.source = scene.viewport
 	if changed and panel != null:
 		panel.retarget_sun(scene.sun)
 	return changed or attrs_changed
@@ -293,6 +297,17 @@ func _build_ui() -> void:
 	hud.theme = _default_theme
 	_ui_layer.add_child(hud, true)
 	hud.setup(effects, camera)
+	scopes = GRTScopes.new()
+	scopes.name = "GRTScopes"
+	scopes.source = scene.viewport
+	scopes.excluded = [panel, hud]
+	_ui_layer.add_child(scopes, true)
+	_apply_scope_prefs()
+	autoload.prefs.prefs_changed.connect(func(key: String) -> void:
+		if key == "scopes" or key.begins_with("scope_"):
+			_apply_scope_prefs()
+			set_view(view)
+	)
 	set_view(View.PANEL)
 	_message = GRTPanel.named(Label.new(), "Message")
 	_message.theme = _default_theme
@@ -330,6 +345,24 @@ func set_view(next: View) -> void:
 		hud.dock(panel.monitor_slot)
 	else:
 		hud.float_corner(_ui_layer)
+	if scopes != null:
+		scopes.visible = view == View.PANEL or view == View.HUD_SCOPES
+		# Centered in the view the panel leaves free.
+		scopes.offset_right = panel.offset_left if view == View.PANEL else 0.0
+
+
+## The next view for F12. HUD_SCOPES is skipped while no scope is shown.
+func next_view() -> View:
+	var next: View = ((view + 1) % View.size()) as View
+	if next == View.HUD_SCOPES and (scopes == null or not scopes.any_on()):
+		next = View.HUD
+	return next
+
+
+func _apply_scope_prefs() -> void:
+	scopes.shown = bool(autoload.prefs.get_value("scopes", true))
+	for id: String in GRTScopes.IDS:
+		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, false)))
 
 
 ## Smaller, tighter tooltip text than the engine default.
@@ -508,7 +541,7 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_F11:
 			_toggle_fullscreen()
 		KEY_F12:
-			set_view(((view + 1) % View.size()) as View)
+			set_view(next_view())
 		KEY_ESCAPE:
 			if _mouse_captured:
 				release_mouse()

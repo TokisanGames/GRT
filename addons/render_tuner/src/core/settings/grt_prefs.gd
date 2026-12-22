@@ -1,9 +1,11 @@
+@tool
 class_name GRTPrefs
 extends RefCounted
 ## The tuner overlay's own preferences, stored in the ini's [global]
-## settings.grt dict — apply_at_start, persist, overlay_in_export and the
-## overlay hotkey. These are the overlay's own state, not scene tuning: they
-## are saved immediately on change (otherwise the persist toggle could never
+## settings.grt dict — apply_at_start, persist, overlay_in_export, the
+## overlay hotkey and the video scopes (also used by the editor plugin):
+## scopes shows or hides them all, scope_<id> turns one on. These are the
+## overlay's own state, not scene tuning: they are saved immediately on change (otherwise the persist toggle could never
 ## be turned back on) and are never gated by it.
 ##
 ## Hotkeys stay raw physical keycodes plus a modifier bitmask
@@ -19,6 +21,11 @@ const DEFAULTS: Dictionary = {
 	"overlay_in_export": false,
 	"hotkey_key": KEY_QUOTELEFT,
 	"hotkey_mods": 2,
+	"scopes": true,
+	"scope_waveform": false,
+	"scope_parade": false,
+	"scope_vector": false,
+	"scope_histogram": false,
 }
 
 var _values: Dictionary = {}

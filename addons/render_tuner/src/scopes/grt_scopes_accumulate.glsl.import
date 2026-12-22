@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://ocxkvr4q0tqy"
+path="res://.godot/imported/grt_scopes_accumulate.glsl-30613a5b1f64e81a8d74722e89302c56.res"
+
+[deps]
+
+source_file="res://addons/render_tuner/src/scopes/grt_scopes_accumulate.glsl"
+dest_files=["res://.godot/imported/grt_scopes_accumulate.glsl-30613a5b1f64e81a8d74722e89302c56.res"]
+
+[params]
+

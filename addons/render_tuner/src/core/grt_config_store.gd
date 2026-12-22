@@ -1,3 +1,4 @@
+@tool
 class_name GRTConfigStore
 extends RefCounted
 ## Persistence for Render Tuner settings: a single grt_config.ini holding a

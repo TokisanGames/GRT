@@ -238,7 +238,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	handle_look_input(event)
 
 
+## True while a text field has the keyboard (a value typed in the panel):
+## the movement keys are text then.
+static func typing(viewport: Viewport) -> bool:
+	var focus: Control = viewport.gui_get_focus_owner() if viewport != null else null
+	return focus is LineEdit or focus is TextEdit
+
+
 func _physics_process(delta: float) -> void:
+	if typing(get_tree().root):  # The overlay's UI is in the root viewport.
+		_velocity = Vector3.ZERO
+		return
 	var move := Vector2(
 		_key_held(KEY_RIGHT) - _key_held(KEY_LEFT),
 		_key_held(KEY_BACK) - _key_held(KEY_FORWARD))

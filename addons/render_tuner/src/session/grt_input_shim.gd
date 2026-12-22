@@ -38,6 +38,8 @@ func _input(event: InputEvent) -> void:
 			tuner.capture_hotkey_key(event)
 			get_viewport().set_input_as_handled()
 			return
+		if GRTFlyCamera.typing(get_viewport()):
+			return  # A value is being typed in the panel: the keys are text.
 		if tuner != null and tuner.handle_key(event):
 			get_viewport().set_input_as_handled()
 		return

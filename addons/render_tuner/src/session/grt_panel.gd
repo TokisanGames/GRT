@@ -553,6 +553,8 @@ func _make_resettable(row: HBoxContainer, reset: Callable) -> void:
 
 
 ## Standard slider row: value readout on the right, label click resets.
+## Clicking the readout turns it into a field to type a value in (Enter or
+## clicking away applies it, clamped to the slider's range; Esc cancels).
 ## With `apply_on_release`, a drag only moves the readout and the value is
 ## applied once when the drag ends — for settings whose every write costs
 ## engine work (buffer reallocation, cascade or pipeline rebuilds). Clicks on
@@ -564,6 +566,9 @@ func _slider_row(parent: Container, label_text: String, slider: HSlider,
 	value_label.add_theme_font_size_override("font_size", 12)
 	value_label.custom_minimum_size = Vector2(44.0, 0.0)
 	value_label.text = String.num(slider.value, 4)
+	var readout := HBoxContainer.new()
+	readout.add_child(value_label)
+	readout.add_child(_value_editor(slider, value_label))
 	# Lambdas capture locals by value: a one-element array is shared state.
 	var dragging: Array[bool] = [false]
 	if apply_on_release:
@@ -580,7 +585,7 @@ func _slider_row(parent: Container, label_text: String, slider: HSlider,
 	)
 	# The readout is updated together with the slider by row refreshers.
 	slider.set_meta("value_label", value_label)
-	var row: HBoxContainer = _add_row(parent, label_text, slider, value_label, name_base)
+	var row: HBoxContainer = _add_row(parent, label_text, slider, readout, name_base)
 	_make_resettable(row, reset)
 	# While the mouse hovers a slider, the wheel adjusts it (and is consumed,
 	# so the panel doesn't scroll instead).
@@ -598,6 +603,47 @@ func _slider_row(parent: Container, label_text: String, slider: HSlider,
 				get_viewport().set_input_as_handled()
 	)
 	return row
+
+
+## The field that replaces `value_label` while a value is typed, hidden
+## until the label is clicked.
+func _value_editor(slider: HSlider, value_label: Label) -> LineEdit:
+	var field := LineEdit.new()
+	field.visible = false
+	field.custom_minimum_size = value_label.custom_minimum_size
+	field.add_theme_font_size_override("font_size", 12)
+	field.select_all_on_focus = true
+	value_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	value_label.mouse_default_cursor_shape = Control.CURSOR_IBEAM
+	value_label.tooltip_text = "Click to type a value"
+	var finish: Callable = func(apply: bool) -> void:
+		if not field.visible:
+			return
+		field.visible = false
+		value_label.visible = true
+		var text: String = field.text.strip_edges()
+		if apply and text.is_valid_float():
+			slider.value = clampf(text.to_float(), slider.min_value, slider.max_value)
+		field.release_focus()
+	value_label.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed \
+				and event.button_index == MOUSE_BUTTON_LEFT:
+			field.text = value_label.text
+			value_label.visible = false
+			field.visible = true
+			field.grab_focus()
+			field.select_all()
+			value_label.accept_event()
+	)
+	field.text_submitted.connect(func(_text: String) -> void: finish.call(true))
+	field.focus_exited.connect(func() -> void: finish.call(true))
+	field.gui_input.connect(func(event: InputEvent) -> void:
+		var key: InputEventKey = event as InputEventKey
+		if key != null and key.pressed and key.keycode == KEY_ESCAPE:
+			finish.call(false)
+			field.accept_event()
+	)
+	return field
 
 
 func _toggle_row(parent: Container, label: String, getter: Callable, setter: Callable) -> CheckButton:

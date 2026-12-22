@@ -15,7 +15,7 @@ layout(push_constant, std430) uniform Params {
 	ivec2 origin; // Measured rectangle, in source pixels.
 	ivec2 size;
 	ivec2 grid; // Samples across and down.
-	int flags; // 1 waveform, 2 parade, 4 vector, 8 histogram.
+	int flags; // 1 waveform, 2 parade, 4 vector, 8 histogram, 16 zebra stripes drawn on the source.
 	int linear_source; // 1: the source holds linear values, convert to sRGB.
 	ivec4 clip_levels; // Luma, red, green, blue level (0-255) that counts as clipped.
 	vec4 excluded[4]; // Rectangles (x, y, w, h) left out, e.g. the scopes themselves.
@@ -27,6 +27,7 @@ const uint PARADE = 65536u; // 3 channels x 128 columns x 256 levels
 const uint VECTOR = 163840u; // 256 x 256 Cb/Cr bins
 const uint HISTOGRAM = 229376u; // 256 levels
 const uint CLIPPED = 229632u; // luma, red, green, blue: 1 when any sample reached its clip level
+const int ZEBRA_PERIOD = 8; // Pixels; grt_scopes.gd uses the same.
 
 vec3 to_srgb(vec3 linear) {
 	vec3 low = linear * 12.92;
@@ -44,6 +45,17 @@ void main() {
 		return;
 	}
 	vec2 pixel = vec2(params.origin) + (vec2(id) + 0.5) * vec2(params.size) / vec2(params.grid);
+	if ((params.flags & 16) != 0) {
+		// Zebra stripes cover every pixel with (x + y) % ZEBRA_PERIOD in the
+		// first half (grt_scopes.gd): sample the pixel between them instead.
+		ivec2 p = ivec2(pixel);
+		if ((p.x + p.y) % ZEBRA_PERIOD < ZEBRA_PERIOD / 2) {
+			pixel.x += float(ZEBRA_PERIOD / 2);
+			if (pixel.x >= float(params.origin.x + params.size.x)) {
+				pixel.x -= float(ZEBRA_PERIOD);
+			}
+		}
+	}
 	for (int i = 0; i < 4; i++) {
 		vec4 r = params.excluded[i];
 		if (r.z > 0.0 && pixel.x >= r.x && pixel.y >= r.y && pixel.x < r.x + r.z && pixel.y < r.y + r.w) {

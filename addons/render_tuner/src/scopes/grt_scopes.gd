@@ -12,6 +12,22 @@ extends Control
 
 ## The scopes, in display order.
 const IDS: Array[String] = ["waveform", "parade", "vector", "histogram"]
+## Zebra stripes: diagonal black stripes over the areas at the clip level, drawn
+## straight on the view. Stripe period in pixels, also in
+## grt_scopes_accumulate.glsl, which samples between the stripes.
+const ZEBRA_PERIOD: int = 8
+const ZEBRA_SHADER: String = """shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
+// The luma level (0-255) that counts as clipped: see clip_levels.
+uniform float clip_level = 255.0;
+const float PERIOD = %d.0;
+void fragment() {
+	vec3 rgb = clamp(textureLod(screen, SCREEN_UV, 0.0).rgb, 0.0, 1.0);
+	float luma = dot(rgb, vec3(0.2126, 0.7152, 0.0722));
+	bool stripe = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), PERIOD) < PERIOD * 0.5;
+	COLOR = luma * 255.0 + 0.5 >= clip_level && stripe ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0);
+}
+"""
 ## Menu and settings labels.
 const LABELS: Dictionary = {
 	"waveform": "Waveform (luma)", "parade": "Parade (RGB)", "vector": "Vectorscope", "histogram": "Histogram",
@@ -34,13 +50,19 @@ var shown: bool = true:
 	set(value):
 		shown = value
 		for id: String in IDS:
-			_views[id].visible = shown and _enabled[id]
+			_views[id].visible = shown and _enabled[id] and supported()
+## Zebra stripes over this control's rect, apart from the scopes.
+var zebra: bool = false:
+	set(value):
+		zebra = value
+		_zebra.visible = value
 
 ## The 8-bit levels that count as clipped (luma, red, green, blue): the
 ## brightest the source can show. 255 unless the environment's adjustments
 ## lower it (see output_white()).
 var clip_levels := PackedInt32Array([255, 255, 255, 255])
 var _row: HBoxContainer
+var _zebra: ColorRect
 var _views: Dictionary = {}  # id -> GRTScopeView
 var _enabled: Dictionary = {}  # id -> bool
 var _gpu: GRTScopesGPU
@@ -57,6 +79,17 @@ var _lut_whites: Dictionary = {}
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_zebra = ColorRect.new()
+	_zebra.name = "Zebra"
+	_zebra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_zebra.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shader := Shader.new()
+	shader.code = ZEBRA_SHADER % ZEBRA_PERIOD
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	_zebra.material = material
+	_zebra.visible = false
+	add_child(_zebra)
 	_row = HBoxContainer.new()
 	_row.name = "Row"
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -110,7 +143,7 @@ func set_scope(id: String, on: bool) -> void:
 	if not _views.has(id):
 		return
 	_enabled[id] = on
-	_views[id].visible = shown and on
+	_views[id].visible = shown and on and supported()
 	_fit()
 
 
@@ -120,7 +153,20 @@ func is_scope_on(id: String) -> bool:
 
 ## True when the scopes are shown and at least one is on.
 func any_on() -> bool:
-	return shown and _enabled.values().has(true)
+	return shown and _enabled.values().has(true) and supported()
+
+
+## False on the Compatibility renderer, which has no compute shaders to draw
+## the scopes with (the zebra stripes still work). Headless runs count as
+## supported, so the scopes' layout can be tested there.
+static func supported() -> bool:
+	return RenderingServer.get_rendering_device() != null \
+			or DisplayServer.get_name() == "headless"
+
+
+## True when the scopes or the zebra stripes have something to show.
+func has_content() -> bool:
+	return any_on() or zebra
 
 
 ## The row of scopes, in this control's viewport (empty when none is on).
@@ -217,12 +263,15 @@ func _update_clip_levels() -> void:
 	for value: float in [luma, white.r, white.g, white.b]:
 		levels.append(clampi(roundi(value * 255.0), 0, 255))
 	clip_levels = levels
+	(_zebra.material as ShaderMaterial).set_shader_parameter("clip_level", float(levels[0]))
 
 
 func _on_frame_post_draw() -> void:
-	if not is_visible_in_tree() or not any_on() or source == null or not is_instance_valid(source):
+	if not is_visible_in_tree() or not has_content() or source == null or not is_instance_valid(source):
 		return
 	_update_clip_levels()
+	if not any_on():
+		return
 	var texture: ViewportTexture = source.get_texture()
 	if texture == null:
 		return
@@ -230,6 +279,8 @@ func _on_frame_post_draw() -> void:
 	for i: int in IDS.size():
 		if _enabled[IDS[i]]:
 			flags |= 1 << i
+	if zebra and get_viewport() == source:
+		flags |= 16  # The stripes are in the measured image.
 	# The left-out rectangles, in the source's canvas coordinates. Only
 	# controls drawn into the source itself can show up in its image.
 	var rects: Array[Rect2] = []

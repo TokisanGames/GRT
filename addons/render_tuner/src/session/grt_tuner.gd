@@ -302,9 +302,11 @@ func _build_ui() -> void:
 	scopes.source = scene.viewport
 	scopes.excluded = [panel, hud]
 	_ui_layer.add_child(scopes, true)
+	# Under the panel and the HUD: the zebra stripes must not cover them.
+	_ui_layer.move_child(scopes, panel.get_index())
 	_apply_scope_prefs()
 	autoload.prefs.prefs_changed.connect(func(key: String) -> void:
-		if key == "scopes" or key.begins_with("scope_"):
+		if key == "scopes" or key == "zebra" or key.begins_with("scope_"):
 			_apply_scope_prefs()
 			set_view(view)
 	)
@@ -351,16 +353,18 @@ func set_view(next: View) -> void:
 		scopes.offset_right = panel.offset_left if view == View.PANEL else 0.0
 
 
-## The next view for F12. HUD_SCOPES is skipped while no scope is shown.
+## The next view for F12. HUD_SCOPES is skipped while no scope is shown and
+## the zebra stripes are off.
 func next_view() -> View:
 	var next: View = ((view + 1) % View.size()) as View
-	if next == View.HUD_SCOPES and (scopes == null or not scopes.any_on()):
+	if next == View.HUD_SCOPES and (scopes == null or not scopes.has_content()):
 		next = View.HUD
 	return next
 
 
 func _apply_scope_prefs() -> void:
 	scopes.shown = bool(autoload.prefs.get_value("scopes", true))
+	scopes.zebra = bool(autoload.prefs.get_value("zebra", false))
 	for id: String in GRTScopes.IDS:
 		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, false)))
 

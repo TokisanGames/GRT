@@ -31,7 +31,7 @@ const SHADER_GLOBALS: Dictionary = {
 	"xe_gtao_texture": "sampler2D",
 }
 ## GRT menu items.
-enum Item { APPLY_AT_START, EXPORT, HOTKEY, SCOPES, SCOPE_FIRST = 10 }
+enum Item { APPLY_AT_START, EXPORT, HOTKEY, SCOPES, ZEBRA, SCOPE_FIRST = 10 }
 
 var _menu: MenuButton
 var _hotkey_dialog: AcceptDialog
@@ -123,6 +123,10 @@ func _build_menu() -> void:
 		_load_prefs()
 		_sync_menu()
 	)
+	popup.add_separator()
+	popup.add_check_item("Zebra stripes on clipped areas", Item.ZEBRA)
+	popup.set_item_tooltip(popup.get_item_index(Item.ZEBRA),
+			"Draw diagonal stripes on the parts of the 3D view at 100% brightness.")
 	popup.id_pressed.connect(_on_menu_id)
 	add_control_to_container(CONTAINER_SPATIAL_EDITOR_MENU, _menu)
 	_sync_menu()
@@ -137,6 +141,7 @@ func _sync_menu() -> void:
 	popup.set_item_text(popup.get_item_index(Item.HOTKEY),
 			"Change overlay hotkey (%s)..." % _prefs.hotkey_label())
 	popup.set_item_checked(popup.get_item_index(Item.SCOPES), bool(_prefs.get_value("scopes", true)))
+	popup.set_item_checked(popup.get_item_index(Item.ZEBRA), bool(_prefs.get_value("zebra", false)))
 	for i: int in GRTScopes.IDS.size():
 		popup.set_item_checked(popup.get_item_index(Item.SCOPE_FIRST + i),
 				bool(_prefs.get_value("scope_" + GRTScopes.IDS[i], false)))
@@ -152,6 +157,9 @@ func _on_menu_id(id: int) -> void:
 			_ask_hotkey()
 		Item.SCOPES:
 			_save_pref("scopes", not bool(_prefs.get_value("scopes", true)))
+			_apply_scopes()
+		Item.ZEBRA:
+			_save_pref("zebra", not bool(_prefs.get_value("zebra", false)))
 			_apply_scopes()
 		_:
 			var key: String = "scope_" + GRTScopes.IDS[id - Item.SCOPE_FIRST]
@@ -182,6 +190,7 @@ func _apply_scopes() -> void:
 	if _scopes == null or not is_instance_valid(_scopes):
 		return
 	_scopes.shown = bool(_prefs.get_value("scopes", true))
+	_scopes.zebra = bool(_prefs.get_value("zebra", false))
 	for id: String in GRTScopes.IDS:
 		_scopes.set_scope(id, bool(_prefs.get_value("scope_" + id, false)))
 

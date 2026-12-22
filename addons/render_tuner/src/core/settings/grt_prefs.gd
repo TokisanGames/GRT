@@ -4,7 +4,8 @@ extends RefCounted
 ## The tuner overlay's own preferences, stored in the ini's [global]
 ## settings.grt dict — apply_at_start, persist, overlay_in_export, the
 ## overlay hotkey and the video scopes (also used by the editor plugin):
-## scopes shows or hides them all, scope_<id> turns one on. These are the
+## scopes shows or hides them all, scope_<id> turns one on, zebra draws
+## stripes on the areas at 100%. These are the
 ## overlay's own state, not scene tuning: they are saved immediately on change (otherwise the persist toggle could never
 ## be turned back on) and are never gated by it.
 ##
@@ -26,6 +27,7 @@ const DEFAULTS: Dictionary = {
 	"scope_parade": false,
 	"scope_vector": false,
 	"scope_histogram": false,
+	"zebra": false,
 }
 
 var _values: Dictionary = {}

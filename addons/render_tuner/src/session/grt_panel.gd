@@ -270,6 +270,10 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			func(on: bool) -> void: _prefs.set_value(key, on))
 		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
 				+ "with the panel and in the HUD + scopes view (F12)."
+	var zebra_check: CheckButton = _toggle_row(settings_content, "Zebra stripes on clipped areas",
+		func() -> bool: return bool(_prefs.get_value("zebra", false)),
+		func(on: bool) -> void: _prefs.set_value("zebra", on))
+	zebra_check.tooltip_text = "Draws diagonal stripes on the parts of the view at 100% brightness."
 	_sections_parent = _box
 	add_extra_control(tuner_box)
 

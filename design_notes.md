@@ -20,7 +20,7 @@ The GRT plugin lives in `addons/render_tuner/`
 plugin.cfg                         Plugin manifest
 
 src/
-  editor_plugin.gd                 Editor only: adds the GRT autoload and shader globals
+  editor_plugin.gd                 Editor only: adds the GRT autoload, shader globals and the GRT menu
   grt_autoload.gd                  GRTAutoload: the GRT autoload. Watches scenes, applies saved settings, opens the overlay, public API
   grt_log.gd                       GRTLog: debug logging
 
@@ -47,7 +47,7 @@ src/
       grt_project_settings.gd      GRTProjectSettings: project settings that need a restart
       grt_integration_provider.gd  GRTIntegrationProvider: settings of another plugin's node
       grt_layout.gd                GRTLayout: section order, hidden rows, renamed rows
-      grt_prefs.gd                 GRTPrefs: GRT's own preferences (hotkey, save on/off)
+      grt_prefs.gd                 GRTPrefs: GRT's own preferences (hotkey, save on/off, scopes)
 
   session/                         Exists only while the overlay is open
     grt_tuner.gd                   GRTTuner: opens and closes the overlay, saves changes
@@ -56,6 +56,11 @@ src/
     grt_fly_camera.gd              GRTFlyCamera: the free-fly camera
     grt_input_shim.gd              GRTInputShim: takes mouse and keys before the game sees them
     grt_history.gd                 GRTHistory: undo and redo
+
+  scopes/                          Video scopes, in the editor and the overlay
+    grt_scopes.gd                  GRTScopes: the row of scopes at the bottom of a view
+    grt_scope_view.gd              GRTScopeView: one scope's frame, scale and labels
+    grt_scopes_gpu.gd              GRTScopesGPU: counts the pixels and draws the traces on the GPU
 
   integrations/                    Optional support for other plugins, safe to delete
     grt_sky3d.gd                   GRTSky3D: settings of the Sky3D plugin
@@ -69,6 +74,7 @@ extras/
 
 shared/
   white.png                        Default texture for the AO shader globals
+  ao_apply_msaa.gd                 GRTAOApplyMSAA: darkens the MSAA color buffer with AO
 ```
 
 
@@ -227,3 +233,15 @@ Rules:
 - Shared files (default textures, includes used by other shaders) go in `shared/` or `extras/`.
 - Saved settings of deleted modules stay in the ini and do nothing until the module is restored, or until Clear All.
 
+## 8. Video Scopes
+
+Scopes show the brightness and color of every pixel as graphs, so you can judge an image by numbers instead of by eye, which a monitor or a tired eye can fool.
+
+- **Waveform** - each column of the image becomes a column of dots, placed by brightness: 0 is black, 100 is white.
+- **Parade** - the same for red, green and blue side by side, which shows color casts.
+- **Vectorscope** - hue as the angle and saturation as the distance from the center. The boxes are where pure color bars land. S is the skin tone line.
+- **Histogram** - how many pixels have each brightness, black on the left, white on the right.
+
+They measure the final image, after tonemapping, so 100 is the brightest the screen shows: a pile at 100 is clipped detail, and the 100 line turns red. A color correction LUT can lower that ceiling (many LUTs map white to 252, not 255), so GRT reads the LUT and treats its white as the clipping point. Zebra stripes, like on a camera, mark the clipped areas right on the view. Turn them on in the GRT menu above the 3D view, or under Settings in the overlay. Both write the same settings in `[global]`, and F12 adds a HUD + scopes view.
+
+Each frame, a compute shader counts the pixels into bins and a second one draws the traces into textures. That runs only while a scope is shown, and the scopes always show the frame before.

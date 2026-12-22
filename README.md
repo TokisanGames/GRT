@@ -17,6 +17,7 @@ Install the plugin, run the game, press the hotkey, and you get a free-fly camer
 ## Features
 
 * AO Implementations: CORTAO, XeGTAO
+* In-editor and in-game video scopes: waveform, RGB parade, vectorscope, histogram
 * Runtime overlay to configure lighting & post effects
 * Persistent settings globally or per scene
 
@@ -67,7 +68,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 
 | Key | Action |
 | --- | --- |
-| `F12` | Change between Overlay Panel, FPS/GPU HUD, Hidden |
+| `F12` | Change between Overlay Panel, HUD + scopes (if any are on), FPS/GPU HUD, Hidden |
 | `F11` | Toggle full screen |
 | `Esc` | Toggle mouse capture |
 | LMB | Capture mouse |
@@ -121,7 +122,9 @@ Availability of individual features depends on the renderer and Godot version:
 | SS Reflections 		| ✔️ 		| ❌ 		| ❌ 			|
 | Glow 					| ✔️ 		| ✔️ 		| ✔️ 			|
 | Color Adjustments 	| ✔️ 		| ✔️ 		| ✔️ 			|
-
+| GRT Tools				|			|			|				|
+| Video scopes			| ✔️ 		| ✔️ 		| ❌ 			|
+| Zebra stripes			| ✔️ 		| ✔️ 		| ✔️ 			|
 
 Noteworthy new features in Godot 4.8 that we have switches for:
 
@@ -132,8 +135,11 @@ Noteworthy new features in Godot 4.8 that we have switches for:
 
 ## Future Plans
 
-
-* Save profiles (ctrl+1, 2, 3), for comparison 1, 2, 3, allow export
+* Camera attributes (via sky3d) don't update while paused
+* Save snippets into named profiles (e.g. AO low, medium, high)
+* Click to type
+* Do profiles per section - All, 0-9 ; or global/profile
+* Allow export of profiles
 * UI: Move multibounce-ao out of ssao
 * Review environment, expose reflection source, others
 * Use RT pumbing https://github.com/godotengine/godot/pull/99119
@@ -145,7 +151,10 @@ Noteworthy new features in Godot 4.8 that we have switches for:
 * Disable autoload
 * CORTAO: Add support for shader model 6.6 workarounds (R32_SFLOAT packed buffer + UNORM LUT copies (upstream ships UNORM tables) + the RGBA8 filter path)
 * CORTAO: 16-bit option for more performance, less comptability
+* CORTAO: better filtering
+* CORTAO & XeGTAO: distance
 * Implement SSGI (+cortao) and/or new SSIL (+vbao)
+* holographic radiance cascades
 * Expose remaining Environment parameters (e.g. lut)
 * Add user profiles (overcast, sunny)
 * Add LUTs

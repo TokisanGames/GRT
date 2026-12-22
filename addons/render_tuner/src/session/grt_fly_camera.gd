@@ -17,6 +17,16 @@ signal fov_changed(fov: float)
 
 const DEFAULT_FOV: float = 75.0
 
+## Exposure properties the attribute copy follows from its source every frame,
+## so changes made straight on the source (Sky3D's exposure rows write the
+## world's attributes) show in the tuner's view. Missing ones are skipped
+## (practical vs physical attributes).
+const EXPOSURE_PROPERTIES: Array[StringName] = [
+	&"exposure_multiplier", &"exposure_sensitivity", &"exposure_aperture", &"exposure_shutter_speed",
+	&"auto_exposure_enabled", &"auto_exposure_scale", &"auto_exposure_speed",
+	&"auto_exposure_min_sensitivity", &"auto_exposure_max_sensitivity",
+	&"auto_exposure_min_exposure_value", &"auto_exposure_max_exposure_value",
+]
 const KEY_FORWARD: Key = KEY_W
 const KEY_BACK: Key = KEY_S
 const KEY_LEFT: Key = KEY_A
@@ -127,11 +137,13 @@ func sync_from_host(host: Camera3D) -> bool:
 ## camera's own (`override`) if it has them, else the world's — with both DOF
 ## directions forced off, keeping exposure/auto-exposure. Re-synced when the
 ## host swaps them. The Camera section's DoF switches turn it on in this
-## copy when the operator wants to see it. Returns true when anything changed.
+## copy when the operator wants to see it. Exposure keeps following the source
+## (_follow_exposure). Returns true when the copy was replaced.
 func sync_inherited_attributes(override: CameraAttributes = null) -> bool:
 	var source: CameraAttributes = override if override != null \
 			else _world_attributes()
 	if source == _attrs_source and (source == null) == (attributes == null):
+		_follow_exposure()
 		return false
 	_attrs_source = source
 	if source == null:
@@ -142,6 +154,18 @@ func sync_inherited_attributes(override: CameraAttributes = null) -> bool:
 	copy.set("dof_blur_near_enabled", false)
 	attributes = copy
 	return true
+
+
+## Copies the source's exposure into the copy where they differ. Property
+## reads, and writes only on a change: cheap enough for every frame.
+func _follow_exposure() -> void:
+	if _attrs_source == null or attributes == null or attributes == _attrs_source:
+		return
+	for property: StringName in EXPOSURE_PROPERTIES:
+		if property in _attrs_source and property in attributes:
+			var value: Variant = _attrs_source.get(property)
+			if attributes.get(property) != value:
+				attributes.set(property, value)
 
 
 ## The attributes a camera without its own would inherit: its World3D's (a

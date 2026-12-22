@@ -5,14 +5,17 @@ extends GRTSettingsProvider
 ## shadow atlas and soft-shadow filter quality, SDFGI ray and update budgets,
 ## volumetric fog resolution, glow upscaling, the roughness limiter, decal and
 ## projector filtering, subsurface scattering, VoxelGI quality, half-
-## resolution GI, SSR half size, depth of field bokeh. All apply live: no
-## restart.
+## resolution GI, SSR half size, depth of field bokeh. Also the contact shadow
+## length and thickness, project settings the renderer reads every frame, so
+## they are written to ProjectSettings (in memory, not project.godot). All
+## apply live: no restart.
 ##
 ## UNREADABLE VALUES: the RenderingServer has setters but no getters for
 ## these. Each key starts from the project setting the engine itself reads at
 ## startup for the same knob (with feature overrides such as `.mobile`), and
 ## the row is marked "unreadable": a game may have called the setter since,
-## so the panel shows the value as unknown until the operator sets it.
+## so the panel shows the value as unknown until the operator sets it. Rows
+## marked "readable" have no such setter and read their value back directly.
 ## Clearing a change restores that project value.
 ##
 ## Several setters take more than one value (SSAO quality takes six): keys are
@@ -20,8 +23,11 @@ extends GRTSettingsProvider
 ## ranges and enum options come from the project setting's own hints.
 
 ## One entry per key: key, path (the seeding project setting), group (the
-## setter it is sent through), section / scope (display routing), label, and
-## optional overrides (range, or an explicit option list).
+## setter it is sent through), section / scope (display routing), label,
+## optional overrides (range, or an explicit option list), readable (the
+## value is the live project setting itself) and minor (the Godot 4 minor
+## version that added it: a project.godot saved by a newer engine can carry
+## the path on an older one).
 const ENTRIES: Array[Dictionary] = [
 	{"key": "ssao_quality", "path": "rendering/environment/ssao/quality",
 		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Quality"},
@@ -98,6 +104,14 @@ const ENTRIES: Array[Dictionary] = [
 		"label": "Half Resolution (VoxelGI, SDFGI)"},
 	{"key": "ssr_half_size", "path": "rendering/environment/screen_space_reflection/half_size",
 		"group": "ssr_half_size", "section": "ssr", "label": "Half Size"},
+	# Godot 4.8+. Turned on with the sun's Contact Shadows row.
+	{"key": "contact_shadow_length", "path": "rendering/lights_and_shadows/contact_shadow/shadow_length",
+		"group": "contact_shadow", "section": "shadows", "label": "Contact Shadow Length",
+		"readable": true, "minor": 8},
+	{"key": "contact_shadow_surface_thickness",
+		"path": "rendering/lights_and_shadows/contact_shadow/surface_thickness",
+		"group": "contact_shadow", "section": "shadows",
+		"label": "Contact Shadow Thickness", "readable": true, "minor": 8},
 	{"key": "dof_bokeh_shape", "path": "rendering/camera/depth_of_field/depth_of_field_bokeh_shape",
 		"group": "dof_shape", "section": "camera", "scope": "dof", "label": "Bokeh Shape"},
 	{"key": "dof_bokeh_quality", "path": "rendering/camera/depth_of_field/depth_of_field_bokeh_quality",
@@ -128,6 +142,9 @@ func _init() -> void:
 	for spec: Dictionary in ENTRIES:
 		var entry: Dictionary = {}
 		var info: Dictionary = infos.get(spec["path"], {})
+		var version: Dictionary = Engine.get_version_info()
+		if version["major"] == 4 and int(version["minor"]) < int(spec.get("minor", 0)):
+			info = {}
 		if not info.is_empty():
 			var renamed: Dictionary = info.duplicate()
 			renamed["name"] = spec["key"]
@@ -136,7 +153,7 @@ func _init() -> void:
 		if entry.is_empty():
 			missing[spec["group"]] = true  # Not on this engine version.
 			continue
-		entry["unreadable"] = true
+		entry["unreadable"] = not spec.get("readable", false)
 		schema.append(entry)
 		_group_of[spec["key"]] = spec["group"]
 		var value: Variant = ProjectSettings.get_setting_with_override(spec["path"])
@@ -250,6 +267,10 @@ func _send(group: String) -> void:
 			# Godot 4.6+: called by name so older engines still compile this
 			# script (the row only exists where the project setting does).
 			RenderingServer.call(&"environment_set_ssr_half_size", bool(v["ssr_half_size"]))
+		"contact_shadow":
+			for spec: Dictionary in ENTRIES:
+				if spec["group"] == group:
+					ProjectSettings.set_setting(spec["path"], v[spec["key"]])
 		"dof_shape":
 			RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(
 				int(v["dof_bokeh_shape"]) as RenderingServer.DOFBokehShape)

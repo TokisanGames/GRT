@@ -10,6 +10,13 @@ extends GRTSettingsProvider
 ## filtered use explicit key lists. Everything hardcoded lives here, in the
 ## interface that owns it.
 
+## Project setting the renderer also needs on for a light's contact shadows
+## (Godot 4.8+); read every frame, so set in memory rather than saved. Lights
+## allow contact shadows by default, so the sun's "Contact Shadows" row shows
+## and sets both: on only when the light and the project both are.
+const CONTACT_SHADOW_SETTING: String = "rendering/lights_and_shadows/contact_shadow/enabled"
+const CONTACT_SHADOW_KEY: String = "shadow_contact_shadows_allow"
+
 ## Where values go: `target.get(key)` / `target.set(key)`.
 var target: Object
 
@@ -43,6 +50,9 @@ func _capture_defaults(class_name_str: String) -> void:
 		return
 	for entry: Dictionary in schema:
 		defaults[entry["key"]] = instance.get(entry["key"])
+	if defaults.has(CONTACT_SHADOW_KEY):
+		defaults[CONTACT_SHADOW_KEY] = bool(defaults[CONTACT_SHADOW_KEY]) \
+				and bool(ProjectSettings.property_get_revert(CONTACT_SHADOW_SETTING))
 	if instance is Node:
 		instance.free()  # Resources are RefCounted and die with the reference
 
@@ -54,12 +64,17 @@ func has_target() -> bool:
 func get_live(key: String) -> Variant:
 	if not has_target():
 		return null
+	if key == CONTACT_SHADOW_KEY:
+		return bool(target.get(key)) \
+				and bool(ProjectSettings.get_setting(CONTACT_SHADOW_SETTING, false))
 	return target.get(key)
 
 
 func set_live(key: String, value: Variant) -> void:
 	if has_target():
 		target.set(key, value)
+		if key == CONTACT_SHADOW_KEY:
+			ProjectSettings.set_setting(CONTACT_SHADOW_SETTING, bool(value))
 
 
 ## The ClassDB class the schema is built against (the bind target may arrive

@@ -55,8 +55,12 @@ var _clear_all_dialog: ConfirmationDialog
 var _tuner: GRTTuner
 var _hotkey_button: Button
 ## Container the tuning sections are built into: `_box` itself, or the
-## content of the top-level "Settings" collapsible while it is being filled.
+## content of a collapsible while it is being filled.
 var _sections_parent: VBoxContainer
+## The GRT Settings section at the top: its session options (filled by
+## setup_tuner()) above the Scene and Scopes groups.
+var _grt_options: VBoxContainer
+var _scopes_box: VBoxContainer
 var _toggle_checks: Dictionary = {}  # "textures"/"lighting"/"sky" -> CheckButton
 ## Refresh closures for the schema rows: {widget: Control, refresh: Callable}.
 ## Called (with stale entries pruned) whenever restored state arrives, so
@@ -94,6 +98,9 @@ const SELECTOR_FONT_SIZE: int = 13
 ## sections says what it means.
 const RESTART_MARK: String = "*"
 const RESTART_TEXT: String = "Project setting: saved to project.godot and applied on the next engine restart."
+## The settings section whose rows (the debug views) render in the Scene
+## subsection, beside the texture / lighting / sky / color toggles.
+const DEBUG_SECTION: String = "debug"
 
 
 func _ready() -> void:
@@ -184,27 +191,20 @@ func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
 	_settings.state_restored.connect(_refresh_rows)
 	_settings.settings_changed.connect(_update_row_states)
 
-	_add_separator()
-	var scene_content: VBoxContainer = _collapsible("Scene", true)
-	_scene_box = named(VBoxContainer.new(), "SceneToggles")
-	_scene_box.add_theme_constant_override("separation", 4)
-	_build_scene_toggles()
-	scene_content.add_child(_scene_box, true)
-	_build_camera_controls(scene_content)
-	_light_box = named(VBoxContainer.new(), "Sun")
-	_light_box.add_theme_constant_override("separation", 4)
-	scene_content.add_child(_light_box, true)
-	_build_light_controls(_light_box)
+	_build_grt_settings()
 	# The schema sections, in registry priority order — all collapsed at
 	# startup; the operator opens what they need. This panel has no idea what
 	# any section contains.
 	_persistent_rows = true
+	var first: bool = true
 	for meta: Dictionary in _settings.sections():
-		if not _settings.section_available(meta["id"]):
+		if meta["id"] == DEBUG_SECTION or not _settings.section_available(meta["id"]):
 			continue
-		_add_separator()
+		if not first:
+			_add_separator()
+		first = false
 		var box: VBoxContainer = _collapsible(meta["name"], true)
-		_section_headers[meta["id"]] = {"header": box.get_parent().get_child(0), "meta": meta}
+		_section_headers[meta["id"]] = {"header": box.get_meta("header"), "meta": meta}
 		if not meta["family"].is_empty():
 			_build_family_section(box, meta)
 		else:
@@ -233,12 +233,8 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			refresh_hotkey_label()
 	)
 
-	var tuner_box: VBoxContainer = named(VBoxContainer.new(), "Tuner")
-	# The session options live in their own collapsible "Settings" group at
-	# the top of the panel (collapsed by default).
-	_sections_parent = tuner_box
-	var settings_content: VBoxContainer = _collapsible("Settings", true)
-	_sections_parent = settings_content
+	# The session options open the GRT Settings group, above Scene and Scopes.
+	var settings_content: VBoxContainer = _grt_options
 	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment settings at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
@@ -259,12 +255,15 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	hotkey_row.add_theme_constant_override("separation", 8)
 	var hotkey_label: Label = named(Label.new(), "OverlayHotkey")
 	hotkey_label.text = "Overlay hotkey"
+	hotkey_label.add_theme_font_size_override("font_size", 12)
+	_hotkey_button.add_theme_font_size_override("font_size", 12)
 	hotkey_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hotkey_row.add_child(hotkey_label, true)
 	_hotkey_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hotkey_row.add_child(_hotkey_button, true)
 	settings_content.add_child(hotkey_row, true)
 	refresh_hotkey_label()
+	settings_content = _scopes_box
 	var scopes_check: CheckButton = _toggle_row(settings_content, "Show scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", true)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
@@ -283,8 +282,6 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
 			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false))))
-	_sections_parent = _box
-	add_extra_control(tuner_box)
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
@@ -470,7 +467,7 @@ func add_extra_control(control: Control) -> void:
 
 ## Adds a collapsible accordion section: "<Title>SectionVBox" holding a flat
 ## header button that toggles the content's visibility and the content box.
-## Returns the content box to fill.
+## Returns the content box to fill; its "header" meta is the button.
 func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	var section: VBoxContainer = named(VBoxContainer.new(), title + " Section")
 	section.add_theme_constant_override("separation", 4)
@@ -480,8 +477,9 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	header.text = ("▸ " if collapsed else "▾ ") + title
 	var content: VBoxContainer = named(VBoxContainer.new(), title)
-	content.visible = not collapsed
 	content.add_theme_constant_override("separation", 4)
+	content.set_meta("header", header)
+	content.visible = not collapsed
 	header.pressed.connect(func() -> void:
 		content.visible = not content.visible
 		header.text = ("▾ " if content.visible else "▸ ") + title
@@ -490,6 +488,33 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	section.add_child(content, true)
 	_sections_parent.add_child(section, true)
 	return content
+
+
+## A framed group of rows inside a section, captioned `title` in small
+## capitals: related rows that belong together but need no collapsing.
+## Returns the box to fill.
+func _group(parent: Container, title: String) -> VBoxContainer:
+	var frame: PanelContainer = named(PanelContainer.new(), title + " Group")
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 1.0, 1.0, 0.03)
+	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 6.0
+	frame.add_theme_stylebox_override("panel", style)
+	parent.add_child(frame, true)
+	var box: VBoxContainer = named(VBoxContainer.new(), title + " Group")
+	box.add_theme_constant_override("separation", 4)
+	frame.add_child(box, true)
+	var caption: Label = named(Label.new(), title + " Caption")
+	caption.text = title.to_upper()
+	caption.add_theme_font_size_override("font_size", 10)
+	caption.modulate = Color(1.0, 1.0, 1.0, 0.5)
+	box.add_child(caption, true)
+	return box
 
 
 ## Names `node` "<Base><Type>" from free text or a key ("Save scope" ->
@@ -1326,6 +1351,40 @@ func _on_effects_restored() -> void:
 
 
 # --- Scene / camera / light sections ---------------------------------------
+
+
+## The GRT Settings section at the top of the panel: the session options,
+## then the Scene group (view toggles, debug views, camera and sun) and the
+## Scopes group, set off from the tuning sections by a line.
+func _build_grt_settings() -> void:
+	var content: VBoxContainer = _collapsible("GRT Settings", true)
+	_grt_options = named(VBoxContainer.new(), "GRT Options")
+	_grt_options.add_theme_constant_override("separation", 4)
+	content.add_child(_grt_options, true)
+	var scene_content: VBoxContainer = _group(content, "Scene")
+	_scene_box = named(VBoxContainer.new(), "SceneToggles")
+	_scene_box.add_theme_constant_override("separation", 4)
+	_build_scene_toggles()
+	scene_content.add_child(_scene_box, true)
+	_build_debug_rows(scene_content)
+	_build_camera_controls(scene_content)
+	_light_box = named(VBoxContainer.new(), "Sun")
+	_light_box.add_theme_constant_override("separation", 4)
+	scene_content.add_child(_light_box, true)
+	_build_light_controls(_light_box)
+	_scopes_box = _group(content, "Scopes")
+	_add_separator()
+
+
+## The debug views (Viewport debug draw and any other DEBUG_SECTION rows),
+## under the view toggles.
+func _build_debug_rows(parent: VBoxContainer) -> void:
+	for meta: Dictionary in _settings.sections():
+		if meta["id"] != DEBUG_SECTION or not _settings.section_available(DEBUG_SECTION):
+			continue
+		_persistent_rows = true
+		_build_section(parent, meta)
+		_persistent_rows = false
 
 
 func _build_scene_toggles() -> void:

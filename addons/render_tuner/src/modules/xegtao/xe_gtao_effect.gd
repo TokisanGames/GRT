@@ -36,17 +36,26 @@ const GLOBAL_TEXTURE: StringName = &"xe_gtao_texture"
 ## MATERIALS mode only clears the shared texture, so its views draw without
 ## occlusion; use that for cameras that shouldn't show any.
 @export_range(0.0, 1.0) var intensity: float = 1.0
+## Slices, and steps per slice (QUALITY_PRESETS): Low 1x2, Medium 2x2,
+## High 3x3, Ultra 9x3. More is smoother and slower.
 @export var quality: Quality = Quality.HIGH
 ## Occlusion radius in world units.
 @export var radius: float = 4.0
 ## Share of the radius over which occluders fade out.
 @export_range(0.0, 1.0) var falloff_range: float = 0.615
+## Scales the radius, to counter the bias of searching in screen space
+## (XeGTAO's default is 1.457).
 @export var radius_multiplier: float = 1.457
 ## Higher values concentrate samples near the centre.
 @export var sample_distribution_power: float = 2.0
+## Treats occluders as having a finite thickness, so thin objects (poles,
+## railings) occlude less of what is behind them.
 @export_range(0.0, 0.7) var thin_occluder_compensation: float = 0.0
 ## Applied to the final visibility; higher is darker.
 @export var final_value_power: float = 2.2
+## Delays the switch to smaller depth mips for far samples: higher is
+## steadier over time and keeps thin objects, lower is faster (less memory
+## bandwidth).
 @export var depth_mip_sampling_offset: float = 3.3
 ## 0 = off, 1 = sharp, 2 = medium, 3 = soft.
 @export_range(0, 3) var denoise_passes: int = 2

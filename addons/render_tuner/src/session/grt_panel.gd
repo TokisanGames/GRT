@@ -859,39 +859,65 @@ func _visible_rows(meta: Dictionary, scope: String) -> Array:
 	return out
 
 
-## Renders one scope's rows in enumeration order: gate-exempt rows render
-## directly; the gate row starts a gated block that collects every following
-## non-exempt row (collapsing while disabled). So the light section reads
-## "Energy … Specular, [Shadows], Bias …" while SSIL reads "[Enabled], Radius …".
-## Rows tagged with a layout group get a faint line between groups; a group
-## after the gate's opens its own block, still following the gate.
+## Renders one scope's rows in order. A gate row is a switch: the rows
+## "gated_by" it render in blocks shown only while it is on, and gates can
+## nest (a subgroup's switch inside its group's). A gate this list doesn't
+## show gates nothing here. Rows of a new "group" start after a faint line.
 func _render_scope_rows(parent: Container, rows: Array) -> void:
-	var gate: Dictionary = {}
-	var blocks: Array[VBoxContainer] = []
-	var gated: VBoxContainer = null
-	var group: int = -1
+	var gate_rows: Dictionary = {}  # gate id -> gate row
+	var gate_blocks: Dictionary = {}  # gate id -> Array[VBoxContainer]
 	for row: Dictionary in rows:
-		var exempt: bool = bool(row.get("gate_exempt", false))
-		var row_group: int = int(row.get("group", 0))
-		if group != -1 and row_group != group:
-			_add_group_separator(parent)
-			gated = null
+		if bool(row.get("gate", false)):
+			var blocks: Array[VBoxContainer] = []
+			gate_rows[_row_id(row)] = row
+			gate_blocks[_row_id(row)] = blocks
+	# The open blocks, outermost first: [[gate id, block], ...].
+	var open: Array = []
+	var group: String = ""
+	var first: bool = true
+	for row: Dictionary in rows:
+		var row_group: String = str(row.get("group", ""))
+		var new_group: bool = not first and row_group != group
+		first = false
 		group = row_group
-		if gate.is_empty() and bool(row.get("gate", false)):
-			# The gate row opens the gated block that follows it.
-			gate = row
-			gated = _gated_block(gate, blocks)
-			_render_gate(parent, blocks, row)
-			parent.add_child(gated, true)
-			continue
-		if gated == null and not gate.is_empty() and not exempt:
-			gated = _gated_block(gate, blocks)
-			parent.add_child(gated, true)
-		var target: Container = parent if (exempt or gated == null) else gated
-		if not _add_row_entry(target, row):
+		if new_group:
+			open.clear()
+		var chain: Array[String] = _gate_chain(row, gate_rows)
+		var keep: int = 0
+		while keep < open.size() and keep < chain.size() and open[keep][0] == chain[keep]:
+			keep += 1
+		open.resize(keep)
+		var target: Container = parent if open.is_empty() else open[-1][1]
+		for index: int in range(keep, chain.size()):
+			var block: VBoxContainer = _gated_block(gate_rows[chain[index]],
+					gate_blocks[chain[index]])
+			target.add_child(block, true)
+			open.append([chain[index], block])
+			target = block
+		if new_group:
+			_add_group_separator(target)
+		if gate_blocks.has(_row_id(row)):
+			_render_gate(target, gate_blocks[_row_id(row)], row)
+		elif not _add_row_entry(target, row):
 			continue
 		if row.get("note", "") == "restart":
 			_add_restart_note(target)
+
+
+## "source/key": how gates are named in "gated_by".
+static func _row_id(row: Dictionary) -> String:
+	return "%s/%s" % [row["source"], row["key"]]
+
+
+## The gates a row sits behind, outermost first: its own "gated_by", that
+## gate's, and so on, as far as they are among `gate_rows`.
+static func _gate_chain(row: Dictionary, gate_rows: Dictionary) -> Array[String]:
+	var chain: Array[String] = []
+	var id: String = row.get("gated_by", "")
+	while gate_rows.has(id) and not chain.has(id):
+		chain.push_front(id)
+		id = gate_rows[id].get("gated_by", "")
+	return chain
 
 
 ## A block of rows shown only while `gate` is on, added to `blocks` (every

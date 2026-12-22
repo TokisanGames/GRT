@@ -1,14 +1,14 @@
 class_name GRTPropertyEnum
 extends GRTSettingsProvider
 ## The generic live-Object engine interface — registered for the Environment
-## resource, the game's Viewport and the sun (a DirectionalLight3D). Each
-## bound class declares which display sections it feeds: properties are
-## enumerated from ClassDB through per-section filter prefixes (so a property
-## the running engine does not have simply does not appear — Godot 4.3 shows
-## no AgX or contact shadows; 4.7 adds SMAA — automatically), with the filter
-## also stripping the prefix from derived labels. Sections that cannot be
-## filtered use explicit key lists. Everything hardcoded lives here, in the
-## interface that owns it.
+## resource, the game's Viewport and the sun (a DirectionalLight3D). Every
+## stored property of the class (and its parents, up to the node basics) is
+## listed from ClassDB with its Inspector group, and GRTRoutes decides which
+## section shows it or blocks it. A property the running engine doesn't have
+## doesn't appear, and one a newer engine adds appears by itself: Godot 4.3
+## shows no AgX or contact shadows, 4.7 adds SMAA. Labels are the key without
+## its group's prefix ("ssao_radius" in SSAO is "Radius"), unless GRTRoutes
+## gives one.
 
 ## Project setting the renderer also needs on for a light's contact shadows
 ## (Godot 4.8+); read every frame, so set in memory rather than saved. Lights
@@ -20,11 +20,12 @@ const CONTACT_SHADOW_KEY: String = "shadow_contact_shadows_allow"
 ## Where values go: `target.get(key)` / `target.set(key)`.
 var target: Object
 
-## Contribution specs set by the factory functions; rows are built lazily on
-## first section_contributions() (ClassDB is ready any time, but building in
-## the factory would also work — lazy keeps construction cheap).
-var _specs: Array = []
+## Keys shown beyond the class's own groups, by the class that has them: a
+## node's visibility as its section's switch.
+var extra_keys: Dictionary = {}
+## Built on the first section_contributions().
 var _built: Array = []
+var _was_built: bool = false
 
 
 ## Re-points the provider at a live object. Returns true when the target
@@ -92,63 +93,82 @@ func target_class_name() -> String:
 
 
 func section_contributions() -> Array:
-	if not _built.is_empty():
+	if _was_built:
 		return _built
-	for spec: Dictionary in _specs:
-		_built.append(_build_contribution(spec))
-	return _built
-
-
-## Turns one spec into a contribution: enumerates (or takes) the keys, derives
-## labels, and tags each row with the routing metadata the catalog needs.
-func _build_contribution(spec: Dictionary) -> Dictionary:
-	# A spec may name its own class (a node's "visible" next to its resource's
-	# values); the default is the interface's.
-	var class_name_str: String = spec.get("class", target_class_name())
-	var filters: Array = spec.get("filters", [spec.get("filter", "")])
-	var labels: Dictionary = spec.get("labels", {})
-	var overrides: Dictionary = spec.get("overrides", {})
-	var hidden: Dictionary = spec.get("hidden", {})
-	var release: Array = spec.get("apply_on_release", [])
-	var gate_key: String = spec.get("gate_key", "")
-	var keys: Array = spec.get("keys", [])
-	if keys.is_empty() and not filters.is_empty():
-		keys = _enumerate(spec)
+	_was_built = true
+	var listed: Array[Dictionary] = []
+	# Extra keys first: they are their sections' switches.
+	for key: String in extra_keys:
+		listed.append({"info": GRTSchemaBuilder.find_property(extra_keys[key], key),
+			"group": "", "group_prefix": "", "subgroup": "", "subgroup_prefix": ""})
+	listed.append_array(GRTSchemaBuilder.class_properties(target_class_name()))
 	var rows: Array = []
-	for key: String in keys:
-		var label: String = GRTSchemaBuilder.derive_label(key, filters, labels)
-		var entry: Dictionary = GRTSchemaBuilder.property_entry(
-			class_name_str, key, label, overrides.get(key, {}))
-		if entry.is_empty():
+	# "<group>/<subgroup>" -> the id of that group's switch.
+	var gates: Dictionary = {}
+	for property: Dictionary in listed:
+		var row: Dictionary = _row(property["info"], property["group"],
+				property["group_prefix"], property["subgroup"], property["subgroup_prefix"])
+		if row.is_empty():
 			continue
-		var row: Dictionary = build_row(entry, spec)
-		row["hidden"] = bool(hidden.get(key, false))
-		row["gate"] = key == gate_key
-		if release.has(key):
-			row["apply_on_release"] = true
+		var group: String = property["group"]
+		var subgroup: String = property["subgroup"]
+		var own: String = group + "/" + subgroup
+		var outer: String = group + "/"
+		# A bool "<prefix>enabled" switch hides the rest of its group.
+		var prefix: String = property["subgroup_prefix"] if not subgroup.is_empty() \
+				else property["group_prefix"]
+		var is_gate: bool = bool(row["gate"]) or (row["type"] == "bool" \
+				and not group.is_empty() and row["key"] == prefix + "enabled" \
+				and not bool(row["hidden"]))
+		if not subgroup.is_empty() and not is_gate and gates.has(own):
+			row["gated_by"] = gates[own]
+		elif not row.has("gated_by") and gates.has(outer) \
+				and not (is_gate and subgroup.is_empty()):
+			row["gated_by"] = gates[outer]
+		if is_gate:
+			row["gate"] = true
+			gates[own] = "%s/%s" % [section, row["key"]]
 		rows.append(row)
-	var contribution: Dictionary = {
-		"section": spec.get("section", {}),
-		"scope": spec.get("scope", ""),
-		"scope_title": spec.get("scope_title", ""),
-		"rows": rows,
-	}
-	# A contribution's rows join the provider's own key list once, so the
-	# facade's keyed API and the defaults capture see every key.
+	_built = contributions_of(rows)
 	for row: Dictionary in rows:
 		if not has_key(row["key"]):
 			schema.append(row)
-	return contribution
+	return _built
 
 
-## ClassDB enumeration for a filter spec: every stored property of the bound
-## class under one of the spec's filters.
-func _enumerate(spec: Dictionary) -> Array[String]:
-	var out: Array[String] = []
-	for filter: String in spec.get("filters", [spec.get("filter", "")]):
-		for key: String in GRTSchemaBuilder.property_keys(target_class_name(), filter):
-			if not out.has(key):
-				out.append(key)
+## One routed display row for a listed property, or {} when it is blocked,
+## unrouted or has no row type.
+func _row(info: Dictionary, group: String, group_prefix: String, subgroup: String,
+		subgroup_prefix: String) -> Dictionary:
+	if info.is_empty():
+		return {}
+	var key: String = info["name"]
+	var route: Dictionary = GRTRoutes.route(
+			GRTRoutes.path_of(section, group, subgroup, key))
+	if route.is_empty() or bool(route.get("block", false)):
+		return {}
+	var meta: Dictionary = GRTRoutes.key_meta(section, key)
+	var label: String = meta.get("label", GRTSchemaBuilder.derive_label(
+			key, [group_prefix, subgroup_prefix], {}))
+	var entry: Dictionary = GRTSchemaBuilder.entry_from_info(info, label, meta)
+	if entry.is_empty():
+		return {}
+	return routed_row(entry, route, meta,
+			subgroup if not subgroup.is_empty() else group)
+
+
+## Rows grouped into one contribution per (section, scope), in first-seen
+## order.
+static func contributions_of(rows: Array) -> Array:
+	var out: Array = []
+	var index: Dictionary = {}
+	for row: Dictionary in rows:
+		var id: String = "%s|%s" % [row["section"], row["scope"]]
+		if not index.has(id):
+			index[id] = out.size()
+			out.append({"section": {"id": row["section"]}, "scope": row["scope"],
+				"scope_title": row.get("scope_title", ""), "rows": []})
+		out[index[id]]["rows"].append(row)
 	return out
 
 
@@ -156,61 +176,6 @@ static func for_environment() -> GRTPropertyEnum:
 	var provider := GRTPropertyEnum.new()
 	provider.section = "environment"
 	provider.title = "Environment"
-	provider._specs = [
-		{
-			"section": {"id": "ao", "name": "Ambient Occlusion", "priority": 1,
-				"family": "ao"},
-			"scope": "ssao", "effect": "ssao", "filters": ["ssao_"],
-			"hidden": {"ssao_enabled": true},
-			"labels": {"ssao_light_affect": "Affect Direct Light"},
-		},
-		{
-			"section": {"id": "gi", "name": "Global Illumination", "priority": 2,
-				"family": "gi"},
-			"scope": "ssil", "effect": "ssil", "filters": ["ssil_"],
-			"hidden": {"ssil_enabled": true},
-		},
-		{
-			"section": {"id": "gi"},
-			"scope": "sdfgi", "effect": "sdfgi", "filters": ["sdfgi_"],
-			"hidden": {"sdfgi_enabled": true},
-			# Each of these re-creates the SDFGI cascades.
-			"apply_on_release": ["sdfgi_cascades", "sdfgi_min_cell_size",
-				"sdfgi_cascade0_distance", "sdfgi_max_distance"],
-		},
-		{
-			"section": {"id": "ambient", "name": "Ambient light", "priority": 3},
-			"filters": ["ambient_light_"],
-		},
-		{
-			"section": {"id": "tonemap", "name": "Tonemap", "priority": 4},
-			"filters": ["tonemap_"],
-		},
-		{
-			"section": {"id": "ssr", "name": "Screen-space reflections", "priority": 6},
-			"filters": ["ssr_"], "gate_key": "ssr_enabled",
-			"overrides": {
-				"ssr_fade_in": {"min": 0.0, "max": 1.0, "step": 0.01},
-				"ssr_fade_out": {"min": 0.0, "max": 1.0, "step": 0.01},
-			},
-		},
-		{
-			"section": {"id": "glow", "name": "Glow", "priority": 7},
-			"filters": ["glow_"], "gate_key": "glow_enabled",
-		},
-		{
-			"section": {"id": "adjust", "name": "Color adjustments", "priority": 8},
-			"filters": ["adjustment_"], "gate_key": "adjustment_enabled",
-		},
-		{
-			"section": {"id": "fog"},
-			"filters": ["fog_"], "gate_key": "fog_enabled",
-		},
-		{
-			"section": {"id": "volumetric_fog"},
-			"filters": ["volumetric_fog_"], "gate_key": "volumetric_fog_enabled",
-		},
-	]
 	return provider
 
 
@@ -218,85 +183,13 @@ static func for_viewport() -> GRTPropertyEnum:
 	var provider := GRTPropertyEnum.new()
 	provider.section = "viewport"
 	provider.title = "Viewport"
-	provider._specs = [
-		{
-			# No shared prefix on these keys: the interface owns the list.
-			"section": {"id": "aa", "name": "Anti-aliasing", "priority": 5},
-			"keys": ["use_taa", "msaa_3d", "screen_space_aa", "use_debanding"],
-			"labels": {
-				"use_taa": "TAA", "msaa_3d": "MSAA (3D)",
-				"screen_space_aa": "Screen-space AA", "use_debanding": "Debanding",
-			},
-		},
-		{
-			"section": {"id": "performance"},
-			"keys": ["scaling_3d_mode", "scaling_3d_scale", "fsr_sharpness"],
-			"labels": {"scaling_3d_mode": "Scaling Mode",
-				"scaling_3d_scale": "3D Resolution Scale",
-				"fsr_sharpness": "FSR Sharpness (0 = sharpest)"},
-			"overrides": {"scaling_3d_scale": {"min": 0.25, "max": 2.0, "step": 0.05}},
-			# Each write reallocates the 3D render buffers.
-			"apply_on_release": ["scaling_3d_scale"],
-		},
-		{
-			"section": {"id": "detail"},
-			"keys": ["mesh_lod_threshold", "anisotropic_filtering_level",
-				"texture_mipmap_bias", "use_occlusion_culling"],
-			"labels": {"mesh_lod_threshold": "Mesh LOD Threshold (px)",
-				"anisotropic_filtering_level": "Anisotropic Filtering",
-				"texture_mipmap_bias": "Texture Mipmap Bias",
-				"use_occlusion_culling": "Occlusion Culling"},
-			"overrides": {"mesh_lod_threshold": {"min": 0.0, "max": 16.0, "step": 0.1}},
-		},
-		{
-			"section": {"id": "shadows"},
-			"keys": ["positional_shadow_atlas_size", "positional_shadow_atlas_16_bits"],
-			"labels": {"positional_shadow_atlas_size": "Omni/Spot Atlas Size",
-				"positional_shadow_atlas_16_bits": "Omni/Spot Atlas 16-bit"},
-			"overrides": {"positional_shadow_atlas_size": {
-				"options": ["Disabled", "1024", "2048", "4096", "8192", "16384"],
-				"values": [0, 1024, 2048, 4096, 8192, 16384]}},
-			"apply_on_release": ["positional_shadow_atlas_size"],
-		},
-	]
 	return provider
 
 
+## The sun. Its visibility is the Lighting section's switch.
 static func for_light() -> GRTPropertyEnum:
 	var provider := GRTPropertyEnum.new()
 	provider.section = "light"
 	provider.title = "Light"
-	provider._specs = [
-		{
-			# The sun's visibility: the section's enable toggle.
-			"section": {"id": "light"},
-			"keys": ["visible"], "gate_key": "visible",
-			"labels": {"visible": "Enabled"},
-		},
-		{
-			"section": {"id": "light"},
-			"filters": ["light_"],
-			"labels": {"light_energy": "Energy", "light_color": "Color",
-				"light_indirect_energy": "Indirect Energy", "light_specular": "Specular"},
-		},
-		{
-			"section": {"id": "shadows"},
-			"filters": ["shadow_", "directional_shadow_"], "gate_key": "shadow_enabled",
-			"labels": {
-				"shadow_enabled": "Shadows",
-				"shadow_blur": "Blur", "shadow_bias": "Bias",
-				"shadow_normal_bias": "Normal Bias", "shadow_opacity": "Opacity",
-				"directional_shadow_mode": "Sun Shadow Mode",
-				"directional_shadow_split_1": "Split 1",
-				"directional_shadow_split_2": "Split 2",
-				"directional_shadow_split_3": "Split 3",
-				"directional_shadow_blend_splits": "Blend Splits",
-				"directional_shadow_pancake_size": "Pancake Size",
-				"directional_shadow_max_distance": "Max Distance",
-				"directional_shadow_fade_start": "Fade Start",
-				"shadow_contact_shadows_allow": "Contact Shadows",
-				"shadow_contact_shadows_blur": "Contact Shadow Blur",
-			},
-		},
-	]
+	provider.extra_keys = {"visible": "Node3D"}
 	return provider

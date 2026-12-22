@@ -59,7 +59,7 @@ func _merge_contribution(provider: GRTSettingsProvider, contribution: Dictionary
 			"name": topic.get("name", info.get("name", id.capitalize())),
 			"priority": _normalize_priority(int(topic.get("priority",
 					info.get("priority", 1000)))),
-			"family": info.get("family", ""),
+			"family": topic.get("family", info.get("family", "")),
 			"scopes": {},
 		}
 	if not contribution.get("scope", "").is_empty() \

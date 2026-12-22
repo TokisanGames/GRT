@@ -1,103 +1,137 @@
 class_name GRTProjectSettings
 extends GRTSettingsProvider
-## Engine interface for restart-required settings exposed through
-## ProjectSettings — used sparingly, and only for paths the engine genuinely
-## reads once at startup. Every entry is an explicit allowlist row owned by
-## this file (path, label, type, the engine version that introduced it,
-## routing into its display section); nothing is generated here, because
-## ProjectSettings holds hundreds of unrelated keys.
+## Engine interface for the rendering project settings: every rendering/
+## setting the running engine defines, routed and filtered by GRTRoutes
+## (2D, drivers, imports and limits are blocked there). A setting another
+## interface already shows is left out: the ones GRTRoutes.TIES names (shown
+## through a viewport or light property) and the ones GRTRenderingServer sends
+## live.
 ##
-## Writes persist via ProjectSettings.save() (project.godot) and need an
-## engine restart to take effect, which the panel notes next to the rows.
+## Writes go to ProjectSettings. A setting the engine only reads at startup
+## (flagged "restart if changed") is also saved into project.godot, and its
+## row notes that it needs a restart; the rest stay in memory, like any other
+## GRT change, and many of them apply at once.
 
-## {path, label, type, section, scope, effect, gate_exempt, minor: engine
-## minor version that introduced the setting (0 = any Godot 4.x), restart}.
-const ENTRIES: Array[Dictionary] = [
-	# Brightens ambient light by the albedo wherever there is occlusion,
-	# whatever the AO source (or none): a lights and shadows setting, shown
-	# with the shadows whether or not the sun casts them.
-	{"path": "rendering/lights_and_shadows/multi_bounce_occlusion/enabled",
-		"label": "Multi-bounce AO", "type": "bool",
-		"section": "shadows", "gate_exempt": true, "minor": 8},
-]
+## The path a setting is listed under: only engine-defined rendering settings,
+## without feature-tag variants ("...size.mobile").
+const ROOT: String = "rendering/"
+
+## Paths of restart-flagged settings.
+var _restart: Dictionary = {}
 
 
 func _init() -> void:
 	section = "project"
 	title = "ProjectSettings"
 	schema = []
-	for entry: Dictionary in ENTRIES:
-		if not _supported(entry):
+	var shown_elsewhere: Dictionary = GRTRoutes.TIES.duplicate()
+	for spec: Dictionary in GRTRenderingServer.ENTRIES:
+		shown_elsewhere[spec["path"]] = true
+	for info: Dictionary in ProjectSettings.get_property_list():
+		var path: String = info["name"]
+		if not path.begins_with(ROOT) or path.contains(".") or shown_elsewhere.has(path):
 			continue
-		schema.append({
-			"key": entry["path"],
-			"label": entry["label"],
-			"type": entry["type"],
-			"min": float(entry.get("min", 0.0)),
-			"max": float(entry.get("max", 1.0)),
-			"step": float(entry.get("step", 1.0)),
-			"restart": true,
-		})
+		# A setting the engine defines has a default; one a newer engine saved
+		# into project.godot is only a stored value here.
+		if ProjectSettings.property_get_revert(path) == null:
+			continue
+		var route: Dictionary = GRTRoutes.route("project/" + path)
+		if route.is_empty() or bool(route.get("block", false)):
+			continue
+		var meta: Dictionary = _sized(info, GRTRoutes.key_meta("project", path))
+		var entry: Dictionary = GRTSchemaBuilder.entry_from_info(info,
+				meta.get("label", label_of(path)), meta)
+		if entry.is_empty():
+			continue
+		entry["route"] = route
+		entry["meta"] = meta
+		if int(info["usage"]) & PROPERTY_USAGE_RESTART_IF_CHANGED:
+			_restart[path] = true
+			entry["restart"] = true
+		schema.append(entry)
+		defaults[path] = ProjectSettings.property_get_revert(path)
 
 
-## Version gate: an entry only exists on engines that have the setting.
-func _supported(entry: Dictionary) -> bool:
-	var minor: int = int(entry.get("minor", 0))
-	if minor == 0:
-		return true
-	var version: Dictionary = Engine.get_version_info()
-	return version["major"] > 4 \
-			or (version["major"] == 4 and int(version["minor"]) >= minor)
+## `meta` with a slider range for a number the engine gives no range hint
+## (a texture memory budget in MB, a decay time in ms): zero to four times the
+## larger of its default and its current value.
+static func _sized(info: Dictionary, meta: Dictionary) -> Dictionary:
+	var kind: int = int(info["type"])
+	if (kind != TYPE_INT and kind != TYPE_FLOAT) or int(info["hint"]) == PROPERTY_HINT_RANGE \
+			or meta.has("max"):
+		return meta
+	var path: String = info["name"]
+	var top: float = 4.0 * maxf(absf(float(ProjectSettings.property_get_revert(path))),
+			absf(float(ProjectSettings.get_setting(path))))
+	if top <= 1.0:
+		return meta
+	var sized: Dictionary = meta.duplicate()
+	sized["max"] = ceilf(top) if kind == TYPE_INT else top
+	return sized
+
+
+## "rendering/textures/decals/filter" -> "Decals Filter";
+## "rendering/reflections/specular_occlusion/enabled" -> "Specular Occlusion";
+## "rendering/textures/streaming/min_lod" -> "Min LOD". A one-word name is
+## too vague alone, so it carries its parent's name.
+static func label_of(path: String) -> String:
+	var name: String = path.get_file()
+	var parent: String = path.get_base_dir().get_file()
+	if name.begins_with(parent + "_"):
+		name = name.substr(parent.length() + 1)
+	if name == "enabled" or name == "enable":
+		return GRTSchemaBuilder.humanize(parent)
+	if not name.contains("_"):
+		return GRTSchemaBuilder.humanize(parent) + " " + GRTSchemaBuilder.humanize(name)
+	return GRTSchemaBuilder.humanize(name)
 
 
 func has_target() -> bool:
 	return true
 
 
-## The saved project.godot value, or the engine default.
 func get_live(key: String) -> Variant:
 	if not has_key(key):
 		return null
-	return ProjectSettings.get_setting(key, _engine_default(key))
+	return ProjectSettings.get_setting(key, defaults.get(key))
 
 
 func set_live(key: String, value: Variant) -> void:
 	if not has_key(key):
 		return
 	ProjectSettings.set_setting(key, value)
-	# Persist into project.godot so the change survives without the tuner.
-	ProjectSettings.save()
-
-
-## The value the engine ships with, for paths the project has not set. It is
-## both the default (what a reset restores) and the baseline fallback.
-func _engine_default(key: String) -> Variant:
-	match key:
-		"rendering/lights_and_shadows/multi_bounce_occlusion/enabled":
-			return false
-	return null
+	if _restart.has(key):
+		# Read once at startup: saved so the next run uses it.
+		ProjectSettings.save()
 
 
 func get_default(key: String) -> Variant:
-	return _engine_default(key) if has_key(key) else null
+	return defaults.get(key)
 
 
-## Routes the entries into their display sections.
+## Each setting goes where GRTRoutes puts its path. A bool named "enabled"
+## is the switch for the other settings in its folder
+## (rendering/textures/streaming/enabled hides the streaming budget).
 func section_contributions() -> Array:
-	var by_section: Dictionary = {}
+	var switches: Dictionary = {}  # folder -> its "enabled" setting's row id
 	for entry: Dictionary in schema:
-		var spec: Dictionary = {}
-		for candidate: Dictionary in ENTRIES:
-			if candidate["path"] == entry["key"]:
-				spec = candidate
-				break
-		var section_id: String = spec.get("section", "project")
-		if not by_section.has(section_id):
-			by_section[section_id] = []
-		var row: Dictionary = build_row(entry, spec)
-		row["note"] = "restart"
-		by_section[section_id].append(row)
-	var out: Array = []
-	for section_id: String in by_section:
-		out.append({"section": {"id": section_id}, "rows": by_section[section_id]})
-	return out
+		var path: String = entry["key"]
+		if entry["type"] == "bool" and path.get_file() == "enabled":
+			switches[path.get_base_dir()] = "%s/%s" % [section, path]
+	var rows: Array = []
+	for entry: Dictionary in schema:
+		var path: String = entry["key"]
+		var plain: Dictionary = entry.duplicate()
+		plain.erase("route")
+		plain.erase("meta")
+		var row: Dictionary = routed_row(plain, entry["route"], entry["meta"],
+				path.get_base_dir().get_file())
+		var switch: String = switches.get(path.get_base_dir(), "")
+		if switch == "%s/%s" % [section, path]:
+			row["gate"] = true
+		elif not switch.is_empty() and not row.has("gated_by"):
+			row["gated_by"] = switch
+		if bool(entry.get("restart", false)):
+			row["note"] = "restart"
+		rows.append(row)
+	return GRTPropertyEnum.contributions_of(rows)

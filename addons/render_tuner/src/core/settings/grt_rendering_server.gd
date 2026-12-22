@@ -23,107 +23,103 @@ extends GRTSettingsProvider
 ## ranges and enum options come from the project setting's own hints.
 
 ## One entry per key: key, path (the seeding project setting), group (the
-## setter it is sent through), section / scope (display routing), label,
+## setter it is sent through), label,
 ## optional overrides (range, or an explicit option list), readable (the
 ## value is the live project setting itself) and minor (the Godot 4 minor
 ## version that added it: a project.godot saved by a newer engine can carry
 ## the path on an older one).
 const ENTRIES: Array[Dictionary] = [
 	{"key": "ssao_quality", "path": "rendering/environment/ssao/quality",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Quality"},
+		"group": "ssao", "label": "Quality"},
 	{"key": "ssao_half_size", "path": "rendering/environment/ssao/half_size",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Half Size"},
+		"group": "ssao", "label": "Half Size"},
 	{"key": "ssao_blur_passes", "path": "rendering/environment/ssao/blur_passes",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Blur Passes"},
+		"group": "ssao", "label": "Blur Passes"},
 	{"key": "ssao_adaptive_target", "path": "rendering/environment/ssao/adaptive_target",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Adaptive Target"},
+		"group": "ssao", "label": "Adaptive Target"},
 	{"key": "ssao_fadeout_from", "path": "rendering/environment/ssao/fadeout_from",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Fade Start (m)",
+		"group": "ssao", "label": "Fade Start (m)",
 		"overrides": {"min": 0.0, "max": 500.0, "step": 1.0}},
 	{"key": "ssao_fadeout_to", "path": "rendering/environment/ssao/fadeout_to",
-		"group": "ssao", "section": "ao", "scope": "ssao", "label": "Fade End (m)",
+		"group": "ssao", "label": "Fade End (m)",
 		"overrides": {"min": 0.0, "max": 1000.0, "step": 1.0}},
 	{"key": "ssil_quality", "path": "rendering/environment/ssil/quality",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Quality"},
+		"group": "ssil", "label": "Quality"},
 	{"key": "ssil_half_size", "path": "rendering/environment/ssil/half_size",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Half Size"},
+		"group": "ssil", "label": "Half Size"},
 	{"key": "ssil_blur_passes", "path": "rendering/environment/ssil/blur_passes",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Blur Passes"},
+		"group": "ssil", "label": "Blur Passes"},
 	{"key": "ssil_adaptive_target", "path": "rendering/environment/ssil/adaptive_target",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Adaptive Target"},
+		"group": "ssil", "label": "Adaptive Target"},
 	{"key": "ssil_fadeout_from", "path": "rendering/environment/ssil/fadeout_from",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Fade Start (m)",
+		"group": "ssil", "label": "Fade Start (m)",
 		"overrides": {"min": 0.0, "max": 500.0, "step": 1.0}},
 	{"key": "ssil_fadeout_to", "path": "rendering/environment/ssil/fadeout_to",
-		"group": "ssil", "section": "gi", "scope": "ssil", "label": "Fade End (m)",
+		"group": "ssil", "label": "Fade End (m)",
 		"overrides": {"min": 0.0, "max": 1000.0, "step": 1.0}},
 	{"key": "sdfgi_probe_ray_count", "path": "rendering/global_illumination/sdfgi/probe_ray_count",
-		"group": "sdfgi_rays", "section": "gi", "scope": "sdfgi", "label": "Probe Rays"},
+		"group": "sdfgi_rays", "label": "Probe Rays"},
 	{"key": "sdfgi_frames_to_converge", "path": "rendering/global_illumination/sdfgi/frames_to_converge",
-		"group": "sdfgi_converge", "section": "gi", "scope": "sdfgi", "label": "Frames to Converge"},
+		"group": "sdfgi_converge", "label": "Frames to Converge"},
 	{"key": "sdfgi_frames_to_update_lights", "path": "rendering/global_illumination/sdfgi/frames_to_update_lights",
-		"group": "sdfgi_lights", "section": "gi", "scope": "sdfgi", "label": "Frames to Update Lights"},
+		"group": "sdfgi_lights", "label": "Frames to Update Lights"},
 	{"key": "directional_shadow_size", "path": "rendering/lights_and_shadows/directional_shadow/size",
-		"group": "directional_atlas", "section": "shadows", "label": "Sun Atlas Size",
+		"group": "directional_atlas", "label": "Sun Atlas Size",
 		"overrides": {"options": ["1024", "2048", "4096", "8192", "16384"],
 			"values": [1024, 2048, 4096, 8192, 16384]}},
 	{"key": "directional_shadow_16_bits", "path": "rendering/lights_and_shadows/directional_shadow/16_bits",
-		"group": "directional_atlas", "section": "shadows", "label": "Sun Atlas 16-bit"},
+		"group": "directional_atlas", "label": "Sun Atlas 16-bit"},
 	{"key": "directional_soft_shadow_quality", "path": "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality",
-		"group": "directional_soft", "section": "shadows", "label": "Sun Soft Shadow Quality"},
+		"group": "directional_soft", "label": "Sun Soft Shadow Quality"},
 	{"key": "positional_soft_shadow_quality", "path": "rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality",
-		"group": "positional_soft", "section": "shadows", "label": "Omni/Spot Soft Shadow Quality"},
+		"group": "positional_soft", "label": "Omni/Spot Soft Shadow Quality"},
 	{"key": "volumetric_fog_volume_size", "path": "rendering/environment/volumetric_fog/volume_size",
-		"group": "volumetric_fog_volume", "section": "volumetric_fog", "label": "Volume Size"},
+		"group": "volumetric_fog_volume", "label": "Volume Size"},
 	{"key": "volumetric_fog_volume_depth", "path": "rendering/environment/volumetric_fog/volume_depth",
-		"group": "volumetric_fog_volume", "section": "volumetric_fog", "label": "Volume Depth"},
+		"group": "volumetric_fog_volume", "label": "Volume Depth"},
 	{"key": "volumetric_fog_use_filter", "path": "rendering/environment/volumetric_fog/use_filter",
-		"group": "volumetric_fog_filter", "section": "volumetric_fog", "label": "Filter"},
+		"group": "volumetric_fog_filter", "label": "Filter"},
 	{"key": "glow_upscale_mode", "path": "rendering/environment/glow/upscale_mode",
-		"group": "glow_upscale", "section": "glow", "label": "Upscale Mode"},
+		"group": "glow_upscale", "label": "Upscale Mode"},
 	{"key": "roughness_limiter_enabled", "path": "rendering/anti_aliasing/screen_space_roughness_limiter/enabled",
-		"group": "roughness_limiter", "section": "aa", "label": "Specular AA (Roughness Limiter)"},
+		"group": "roughness_limiter", "label": "Specular AA (Roughness Limiter)"},
 	{"key": "roughness_limiter_amount", "path": "rendering/anti_aliasing/screen_space_roughness_limiter/amount",
-		"group": "roughness_limiter", "section": "aa", "label": "Roughness Limiter Amount"},
+		"group": "roughness_limiter", "label": "Roughness Limiter Amount"},
 	{"key": "roughness_limiter_limit", "path": "rendering/anti_aliasing/screen_space_roughness_limiter/limit",
-		"group": "roughness_limiter", "section": "aa", "label": "Roughness Limiter Limit"},
+		"group": "roughness_limiter", "label": "Roughness Limiter Limit"},
 	{"key": "decals_filter", "path": "rendering/textures/decals/filter",
-		"group": "decals_filter", "section": "detail", "label": "Decal Filter"},
+		"group": "decals_filter", "label": "Decal Filter"},
 	{"key": "light_projectors_filter", "path": "rendering/textures/light_projectors/filter",
-		"group": "light_projectors_filter", "section": "detail", "label": "Light Projector Filter"},
+		"group": "light_projectors_filter", "label": "Light Projector Filter"},
 	{"key": "subsurface_scattering_quality", "path": "rendering/environment/subsurface_scattering/subsurface_scattering_quality",
-		"group": "sss_quality", "section": "detail", "label": "Subsurface Scattering"},
+		"group": "sss_quality", "label": "Subsurface Scattering"},
 	{"key": "subsurface_scattering_scale", "path": "rendering/environment/subsurface_scattering/subsurface_scattering_scale",
-		"group": "sss_scale", "section": "detail", "label": "Subsurface Scale"},
+		"group": "sss_scale", "label": "Subsurface Scale"},
 	{"key": "subsurface_scattering_depth_scale", "path": "rendering/environment/subsurface_scattering/subsurface_scattering_depth_scale",
-		"group": "sss_scale", "section": "detail", "label": "Subsurface Depth Scale"},
+		"group": "sss_scale", "label": "Subsurface Depth Scale"},
 	{"key": "voxel_gi_quality", "path": "rendering/global_illumination/voxel_gi/quality",
-		"group": "voxel_gi_quality", "section": "voxelgi", "label": "Quality"},
+		"group": "voxel_gi_quality", "label": "Quality"},
 	{"key": "gi_half_resolution", "path": "rendering/global_illumination/gi/use_half_resolution",
-		"group": "gi_half_resolution", "section": "voxelgi",
-		"label": "Half Resolution (VoxelGI, SDFGI)"},
+		"group": "gi_half_resolution", "label": "Half Resolution (VoxelGI, SDFGI)"},
 	{"key": "ssr_half_size", "path": "rendering/environment/screen_space_reflection/half_size",
-		"group": "ssr_half_size", "section": "ssr", "label": "Half Size"},
+		"group": "ssr_half_size", "label": "Half Size"},
 	# Godot 4.8+. Turned on with the sun's Contact Shadows row.
 	{"key": "contact_shadow_length", "path": "rendering/lights_and_shadows/contact_shadow/shadow_length",
-		"group": "contact_shadow", "section": "shadows", "label": "Contact Shadow Length",
+		"group": "contact_shadow", "label": "Contact Shadow Length",
 		"readable": true, "minor": 8},
 	{"key": "contact_shadow_surface_thickness",
 		"path": "rendering/lights_and_shadows/contact_shadow/surface_thickness",
-		"group": "contact_shadow", "section": "shadows",
-		"label": "Contact Shadow Thickness", "readable": true, "minor": 8},
+		"group": "contact_shadow", "label": "Contact Shadow Thickness", "readable": true, "minor": 8},
 	{"key": "dof_bokeh_shape", "path": "rendering/camera/depth_of_field/depth_of_field_bokeh_shape",
-		"group": "dof_shape", "section": "camera", "scope": "dof", "label": "Bokeh Shape"},
+		"group": "dof_shape", "label": "Bokeh Shape"},
 	{"key": "dof_bokeh_quality", "path": "rendering/camera/depth_of_field/depth_of_field_bokeh_quality",
-		"group": "dof_quality", "section": "camera", "scope": "dof", "label": "Bokeh Quality"},
+		"group": "dof_quality", "label": "Bokeh Quality"},
 	{"key": "dof_use_jitter", "path": "rendering/camera/depth_of_field/depth_of_field_use_jitter",
-		"group": "dof_quality", "section": "camera", "scope": "dof", "label": "Jitter"},
+		"group": "dof_quality", "label": "Jitter"},
 ]
 
 ## Sections whose RS rows sit outside the gated block another interface's
 ## gate row opens (the shadow atlas applies whether or not the sun casts).
-const _GATE_EXEMPT: Dictionary = {"shadows": true}
-
 ## Key -> current value (seeded from the project setting, then GRT's writes).
 var _state: Dictionary = {}
 ## Key -> setter group.
@@ -164,28 +160,19 @@ func _init() -> void:
 			_complete[spec["group"]] = true
 
 
+## Each row goes where GRTRoutes puts its project setting path.
 func section_contributions() -> Array:
-	var by_route: Dictionary = {}
-	var order: Array = []
+	var rows: Array = []
 	for spec: Dictionary in ENTRIES:
 		var entry: Dictionary = schema_entry(spec["key"])
 		if entry.is_empty() or not _complete.has(spec["group"]):
 			continue
-		var scope: String = spec.get("scope", "")
-		var route: String = "%s|%s" % [spec["section"], scope]
-		if not by_route.has(route):
-			by_route[route] = []
-			order.append(route)
-		by_route[route].append(build_row(entry, {
-			"scope": scope, "effect": scope,
-			"gate_exempt": _GATE_EXEMPT.has(spec["section"]),
-		}))
-	var out: Array = []
-	for route: String in order:
-		var parts: PackedStringArray = route.split("|")
-		out.append({"section": {"id": parts[0]}, "scope": parts[1],
-			"rows": by_route[route]})
-	return out
+		var path: String = "project/" + String(spec["path"])
+		var route: Dictionary = GRTRoutes.route(path)
+		if route.is_empty() or bool(route.get("block", false)):
+			continue
+		rows.append(routed_row(entry, route, {}, path.get_base_dir().get_file()))
+	return GRTPropertyEnum.contributions_of(rows)
 
 
 func has_target() -> bool:

@@ -116,6 +116,9 @@ func get_baseline(key: String) -> Variant:
 ##   gate_key:  String                      — the key rendered as the sub-
 ##                                           scope's enable toggle
 ##   gate_exempt: bool                      — rows render outside the gate
+## Rows themselves carry "gate" (the switch) and "gated_by" (the switch's
+## "<source>/<key>", which hides them while off), and "group" (rows
+## sharing it sit together, with a thin line between groups).
 ##   hidden:    Dictionary                  — key -> true: enumerated but
 ##                                           never rendered
 ##   labels:    Dictionary                  — key -> label override
@@ -125,13 +128,39 @@ func section_contributions() -> Array:
 
 
 ## Builds one display row entry for the catalog: schema facts from `entry`
-## plus the contribution's routing metadata.
+## plus the contribution's routing metadata. A contribution's gate_key row is
+## the switch its other rows (unless gate_exempt) hide behind.
 func build_row(entry: Dictionary, contribution: Dictionary) -> Dictionary:
 	var row: Dictionary = entry.duplicate()
 	row["source"] = section
 	row["scope"] = contribution.get("scope", "")
 	row["effect"] = contribution.get("effect", "")
-	row["gate"] = row["key"] == contribution.get("gate_key", "")
-	row["gate_exempt"] = bool(contribution.get("gate_exempt", false))
+	var gate_key: String = contribution.get("gate_key", "")
+	row["gate"] = row["key"] == gate_key
+	if not gate_key.is_empty() and not row["gate"] \
+			and not bool(contribution.get("gate_exempt", false)):
+		row["gated_by"] = "%s/%s" % [section, gate_key]
 	row["hidden"] = bool(contribution.get("hidden", {}).get(row["key"], false))
+	return row
+
+
+## A display row for a setting routed by GRTRoutes: `route` says where it
+## goes, `meta` holds its per-setting fixes, and `engine_group` is its
+## Inspector group or path segment (the display group unless the route names
+## one).
+func routed_row(entry: Dictionary, route: Dictionary, meta: Dictionary,
+		engine_group: String) -> Dictionary:
+	var row: Dictionary = entry.duplicate()
+	row["source"] = section
+	row["section"] = route.get("section", "other")
+	row["scope"] = route.get("scope", "")
+	row["effect"] = row["scope"]
+	row["scope_title"] = route.get("scope_title", "")
+	row["group"] = route.get("group", engine_group)
+	row["gate"] = bool(meta.get("gate", false))
+	if route.has("gated_by"):
+		row["gated_by"] = route["gated_by"]
+	row["hidden"] = bool(meta.get("hidden", false))
+	if bool(meta.get("apply_on_release", false)):
+		row["apply_on_release"] = true
 	return row

@@ -137,48 +137,6 @@ static func for_camera_attributes() -> GRTGroupProvider:
 	provider.schema_class = "CameraAttributesPractical"
 	provider.per_object_baseline = false
 	provider.mirror_restore = {"dof_blur_far_enabled": false, "dof_blur_near_enabled": false}
-	provider._specs = [
-		{
-			"section": {"id": "camera"}, "scope": "exposure", "scope_title": "Exposure",
-			"keys": ["exposure_multiplier"], "gate_exempt": true,
-			"labels": {"exposure_multiplier": "Exposure Multiplier"},
-			"overrides": {"exposure_multiplier": {"min": 0.0, "max": 8.0, "step": 0.01}},
-		},
-		{
-			"section": {"id": "camera"}, "scope": "exposure",
-			"keys": ["auto_exposure_enabled", "auto_exposure_scale", "auto_exposure_speed",
-				"auto_exposure_min_sensitivity", "auto_exposure_max_sensitivity"],
-			"gate_key": "auto_exposure_enabled",
-			"labels": {"auto_exposure_enabled": "Auto Exposure",
-				"auto_exposure_scale": "Scale", "auto_exposure_speed": "Speed",
-				"auto_exposure_min_sensitivity": "Min Sensitivity (ISO)",
-				"auto_exposure_max_sensitivity": "Max Sensitivity (ISO)"},
-			"overrides": {
-				"auto_exposure_min_sensitivity": {"min": 0.0, "max": 3200.0, "step": 1.0},
-				"auto_exposure_max_sensitivity": {"min": 0.0, "max": 3200.0, "step": 1.0},
-			},
-		},
-		{
-			"section": {"id": "camera"}, "scope": "dof", "scope_title": "Depth of field",
-			"keys": ["dof_blur_far_enabled", "dof_blur_far_distance",
-				"dof_blur_far_transition", "dof_blur_near_enabled",
-				"dof_blur_near_distance", "dof_blur_near_transition", "dof_blur_amount"],
-			"labels": {"dof_blur_far_enabled": "Far Blur",
-				"dof_blur_far_distance": "Far Distance (m)",
-				"dof_blur_far_transition": "Far Transition (m)",
-				"dof_blur_near_enabled": "Near Blur",
-				"dof_blur_near_distance": "Near Distance (m)",
-				"dof_blur_near_transition": "Near Transition (m)",
-				"dof_blur_amount": "Amount"},
-			"overrides": {
-				"dof_blur_far_distance": {"min": 0.1, "max": 500.0, "step": 0.1},
-				"dof_blur_far_transition": {"min": 0.0, "max": 100.0, "step": 0.1},
-				"dof_blur_near_distance": {"min": 0.0, "max": 50.0, "step": 0.05},
-				"dof_blur_near_transition": {"min": 0.0, "max": 20.0, "step": 0.05},
-				"dof_blur_amount": {"min": 0.0, "max": 1.0, "step": 0.01},
-			},
-		},
-	]
 	return provider
 
 
@@ -192,19 +150,7 @@ static func for_voxel_gi() -> GRTGroupProvider:
 	provider.schema_class = "VoxelGIData"
 	provider.via = "data"
 	provider.node_keys = ["visible"]
-	provider._specs = [
-		{
-			"section": {"id": "voxelgi"}, "class": "VoxelGI",
-			"keys": ["visible"], "gate_key": "visible",
-			"labels": {"visible": "Enabled"},
-		},
-		{
-			"section": {"id": "voxelgi"},
-			"keys": ["energy", "propagation", "dynamic_range", "bias", "normal_bias",
-				"use_two_bounces", "interior"],
-			"labels": {"use_two_bounces": "Two Bounces"},
-		},
-	]
+	provider.extra_keys = {"visible": "VoxelGI"}
 	return provider
 
 
@@ -215,21 +161,5 @@ static func for_reflection_probes() -> GRTGroupProvider:
 	provider.section = "reflection_probe"
 	provider.title = "Reflection probes"
 	provider.schema_class = "ReflectionProbe"
-	provider._specs = [
-		{
-			"section": {"id": "reflection_probes"},
-			"keys": ["visible"], "gate_key": "visible",
-			"labels": {"visible": "Enabled"},
-		},
-		{
-			"section": {"id": "reflection_probes"},
-			"keys": ["update_mode", "intensity", "max_distance", "enable_shadows",
-				"mesh_lod_threshold", "box_projection", "interior", "ambient_mode",
-				"ambient_color", "ambient_color_energy"],
-			"labels": {"update_mode": "Update Mode", "enable_shadows": "Shadows",
-				"mesh_lod_threshold": "Mesh LOD Threshold (px)",
-				"ambient_color_energy": "Ambient Energy"},
-			"overrides": {"mesh_lod_threshold": {"min": 0.0, "max": 16.0, "step": 0.1}},
-		},
-	]
+	provider.extra_keys = {"visible": "Node3D"}
 	return provider

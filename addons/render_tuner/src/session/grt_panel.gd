@@ -145,9 +145,10 @@ func _ready() -> void:
 	scroll.add_child(_box, true)
 	_title_label = named(RichTextLabel.new(), "Title")
 	_title_label.bbcode_enabled = true
-	_title_label.text = "[b]Godot Render Tuner[/b]"
+	# [center] rather than horizontal_alignment, which RichTextLabel only has
+	# since Godot 4.5.
+	_title_label.text = "[center][b]Godot Render Tuner[/b]"
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title_label.add_theme_font_size_override("normal_font_size", 16)
 	_title_label.add_theme_font_size_override("bold_font_size", 22)
 	_title_row.add_child(_title_label, true)

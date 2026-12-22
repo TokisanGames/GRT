@@ -247,7 +247,9 @@ func _send(group: String) -> void:
 		"gi_half_resolution":
 			RenderingServer.gi_set_use_half_resolution(bool(v["gi_half_resolution"]))
 		"ssr_half_size":
-			RenderingServer.environment_set_ssr_half_size(bool(v["ssr_half_size"]))
+			# Godot 4.6+: called by name so older engines still compile this
+			# script (the row only exists where the project setting does).
+			RenderingServer.call(&"environment_set_ssr_half_size", bool(v["ssr_half_size"]))
 		"dof_shape":
 			RenderingServer.camera_attributes_set_dof_blur_bokeh_shape(
 				int(v["dof_bokeh_shape"]) as RenderingServer.DOFBokehShape)

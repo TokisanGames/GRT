@@ -32,20 +32,24 @@ const SECTIONS: Dictionary = {
 	"ambient": {"name": "Ambient light", "priority": 6},
 	"gi": {"name": "Global Illumination", "priority": 7, "family": "gi"},
 	"voxelgi": {"name": "VoxelGI", "priority": 8, "requires": "voxel_gi"},
-	"reflection_probes": {"name": "Reflection probes", "priority": 9,
+	# Sky and probe reflection quality (project settings), with or without
+	# a probe in the scene.
+	"reflections": {"name": "Reflections", "priority": 9},
+	"reflection_probes": {"name": "Reflection probes", "priority": 10,
 		"requires": "reflection_probe"},
-	"ao": {"name": "Ambient Occlusion", "priority": 10, "family": "ao"},
-	"ssr": {"name": "Screen-space reflections", "priority": 11},
-	"fog": {"name": "Fog", "priority": 12},
-	"volumetric_fog": {"name": "Volumetric fog", "priority": 13},
-	"camera": {"name": "Camera", "priority": 14},
-	"glow": {"name": "Glow", "priority": 15},
-	"tonemap": {"name": "Tonemap", "priority": 16},
-	"adjust": {"name": "Color adjustments", "priority": 17},
-	"aa": {"name": "Anti-aliasing", "priority": 18},
-	"debug": {"name": "Debug", "priority": 19},
+	"ao": {"name": "Ambient Occlusion", "priority": 11, "family": "ao"},
+	"ssr": {"name": "SS Reflections", "priority": 12},
+	"fog": {"name": "Fog", "priority": 13},
+	"volumetric_fog": {"name": "Volumetric fog", "priority": 14},
+	"camera": {"name": "Camera", "priority": 15},
+	"glow": {"name": "Glow", "priority": 16},
+	"tonemap": {"name": "Tonemap", "priority": 17},
+	"adjust": {"name": "Color adjustments", "priority": 18},
+	"aa": {"name": "Anti-aliasing", "priority": 19},
+	# Shown in the panel's Scene subsection, not as a section.
+	"debug": {"name": "Debug", "priority": 20},
 	# Settings no route places: a new engine's, until GRTRoutes routes them.
-	"other": {"name": "Other", "priority": 20},
+	"other": {"name": "Other", "priority": 21},
 }
 
 ## Rows never shown ("source/key"). Most hiding is GRTRoutes' blocklist; this

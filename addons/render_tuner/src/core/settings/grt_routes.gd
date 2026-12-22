@@ -146,7 +146,7 @@ const ROUTES: Array = [
 		"gated_by": "environment/fog_enabled"}],
 	["project/rendering/environment/subsurface_scattering/*", {"section": "detail"}],
 	["project/rendering/environment/defaults/*", {"section": "background"}],
-	["project/rendering/reflections/*", {"section": "ssr", "group": "Reflection probes and sky"}],
+	["project/rendering/reflections/*", {"section": "reflections"}],
 	["project/rendering/camera/*", {"section": "camera", "scope": "dof",
 		"scope_title": "Depth of field"}],
 	["project/rendering/anti_aliasing/*", {"section": "aa"}],

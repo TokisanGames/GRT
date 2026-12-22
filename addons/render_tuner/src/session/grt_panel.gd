@@ -466,8 +466,9 @@ func add_extra_control(control: Control) -> void:
 
 
 ## Adds a collapsible accordion section: "<Title>SectionVBox" holding a flat
-## header button that toggles the content's visibility and the content box.
-## Returns the content box to fill; its "header" meta is the button.
+## header button that toggles the content's visibility and the content box,
+## on a darker panel (SECTION_STYLE) so a section's rows read apart from its
+## header. Returns the content box to fill; its "header" meta is the button.
 func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	var section: VBoxContainer = named(VBoxContainer.new(), title + " Section")
 	section.add_theme_constant_override("separation", 4)
@@ -476,18 +477,35 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	header.flat = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	header.text = ("▸ " if collapsed else "▾ ") + title
+	var frame: PanelContainer = named(PanelContainer.new(), title)
+	frame.add_theme_stylebox_override("panel", _section_style())
 	var content: VBoxContainer = named(VBoxContainer.new(), title)
 	content.add_theme_constant_override("separation", 4)
 	content.set_meta("header", header)
+	frame.visible = not collapsed
 	content.visible = not collapsed
 	header.pressed.connect(func() -> void:
 		content.visible = not content.visible
+		frame.visible = content.visible
 		header.text = ("▾ " if content.visible else "▸ ") + title
 	)
+	frame.add_child(content, true)
 	section.add_child(header, true)
-	section.add_child(content, true)
+	section.add_child(frame, true)
 	_sections_parent.add_child(section, true)
 	return content
+
+
+## The darker panel under a section's rows.
+static func _section_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.22)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	return style
 
 
 ## A framed group of rows inside a section, captioned `title` in small

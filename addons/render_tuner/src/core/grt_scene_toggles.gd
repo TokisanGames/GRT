@@ -1,8 +1,9 @@
 class_name GRTSceneToggles
 extends Node
 ## Scene-level comparison toggles for the tuner session: textures off (flat
-## white materials), lighting off (every directional light zeroed) and sky off
-## (a black background with ambient/reflections disabled). These are diagnostic
+## white materials), lighting off (every directional light zeroed), sky off
+## (a black background with ambient/reflections disabled) and color off (the
+## environment's saturation at 0, to judge values without hue). These are diagnostic
 ## views, not render settings: nothing here is a renderer property, so they
 ## live outside the effects model.
 ##
@@ -16,7 +17,7 @@ signal feature_state_changed
 ## re-read the live state without a save-on-change signal.
 signal state_restored
 
-const TOGGLE_KEYS: Array[String] = ["textures_off", "lighting_off", "sky_off"]
+const TOGGLE_KEYS: Array[String] = ["textures_off", "lighting_off", "sky_off", "color_off"]
 
 var _env: Environment
 var _lights: Array[Light3D] = []
@@ -30,6 +31,8 @@ var _lighting_saved: Dictionary = {}  # Light3D -> energy
 var _lighting_off: bool = false
 var _sky_saved: Dictionary = {}
 var _sky_off: bool = false
+var _color_saved: Dictionary = {}
+var _color_off: bool = false
 ## True while restore() loads saved state: applying it must not look like a
 ## user edit to the session's save-on-change wiring.
 var _restoring: bool = false
@@ -55,6 +58,10 @@ func configure(env: Environment, lights: Array,
 		_sky_saved = {}
 		_sky_off = false
 		set_sky_off(true)
+	if env_changed and _color_off:
+		_color_saved = {}
+		_color_off = false
+		set_color_off(true)
 	if _lighting_off:
 		# Zero any light that arrived with the re-point (a replacement sun).
 		_apply_lighting_state()
@@ -68,12 +75,13 @@ func configure(env: Environment, lights: Array,
 # --- Persistence -----------------------------------------------------------
 
 
-## Snapshot of the three toggles, for the ini's "ao" dict.
+## Snapshot of the toggles, for the ini's "ao" dict.
 func serialize() -> Dictionary:
 	return {
 		"textures_off": is_textures_off(),
 		"lighting_off": is_lighting_off(),
 		"sky_off": is_sky_off(),
+		"color_off": is_color_off(),
 	}
 
 
@@ -87,6 +95,8 @@ func restore(data: Dictionary) -> void:
 		set_lighting_off(bool(data["lighting_off"]))
 	if data.has("sky_off"):
 		set_sky_off(bool(data["sky_off"]))
+	if data.has("color_off"):
+		set_color_off(bool(data["color_off"]))
 	_restoring = false
 	state_restored.emit()
 
@@ -227,3 +237,43 @@ func set_sky_off(off: bool) -> void:
 
 func toggle_sky() -> void:
 	set_sky_off(not _sky_off)
+
+
+# --- Color -----------------------------------------------------------------
+
+
+func is_color_off() -> bool:
+	return _color_off
+
+
+## Saturation 0 through the environment's adjustments, which are switched on
+## for it (at neutral brightness and contrast if they were off).
+func set_color_off(off: bool) -> void:
+	if off == _color_off or _env == null:
+		return
+	_color_off = off
+	if off:
+		if _color_saved.is_empty():
+			_color_saved = {
+				"adjustment_enabled": _env.adjustment_enabled,
+				"adjustment_saturation": _env.adjustment_saturation,
+			}
+			if not _env.adjustment_enabled:
+				_color_saved["adjustment_brightness"] = _env.adjustment_brightness
+				_color_saved["adjustment_contrast"] = _env.adjustment_contrast
+				_color_saved["adjustment_color_correction"] = _env.adjustment_color_correction
+				_env.adjustment_brightness = 1.0
+				_env.adjustment_contrast = 1.0
+				_env.adjustment_color_correction = null
+		_env.adjustment_enabled = true
+		_env.adjustment_saturation = 0.0
+	else:
+		for key: String in _color_saved:
+			_env.set(key, _color_saved[key])
+		_color_saved = {}
+	if not _restoring:
+		feature_state_changed.emit()
+
+
+func toggle_color() -> void:
+	set_color_off(not _color_off)

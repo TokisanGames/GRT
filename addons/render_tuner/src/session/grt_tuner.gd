@@ -559,6 +559,10 @@ func handle_key(event: InputEvent) -> bool:
 			toggles.toggle_lighting()
 		KEY_K:
 			toggles.toggle_sky()
+		KEY_C:
+			toggles.toggle_color()
+		KEY_Z:
+			autoload.prefs.set_value("zebra", not bool(autoload.prefs.get_value("zebra", false)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			var slot: int = event.physical_keycode - KEY_0
 			if event.ctrl_pressed or event.meta_pressed:

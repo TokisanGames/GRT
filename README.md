@@ -76,7 +76,8 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | `W A S D Q E` | Fly |
 | `Shift` | Sprint |
 | Mouse wheel | Camera FOV 30°–110° |
-| `T` / `L` / `K` | Toggle textures / lighting / sky |
+| `T` / `L` / `K` / `C` | Toggle textures / lighting / sky / color |
+| `Z` | Toggle zebra stripes on clipped areas |
 | `R` | Reset camera |
 | `1` ... `0` | Select and apply the saved custom profile |
 | `Tab` / `SHIFT+TAB` | Cycle through the saved custom profiles |

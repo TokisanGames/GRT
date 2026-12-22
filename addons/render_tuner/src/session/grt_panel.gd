@@ -271,10 +271,13 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			func(on: bool) -> void: _prefs.set_value(key, on))
 		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
 				+ "with the panel and in the HUD + scopes view (F12)."
-	var zebra_check: CheckButton = _toggle_row(settings_content, "Zebra stripes on clipped areas",
+	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
 	zebra_check.tooltip_text = "Draws diagonal stripes on the parts of the view at 100% brightness."
+	_prefs.prefs_changed.connect(func(key: String) -> void:
+		if key == "zebra":  # The Z key.
+			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false))))
 	_sections_parent = _box
 	add_extra_control(tuner_box)
 
@@ -1243,6 +1246,9 @@ func _build_scene_toggles() -> void:
 	_toggle_checks["sky"] = _toggle_row(_scene_box, "S(k)y",
 		func() -> bool: return not _toggles.is_sky_off(),
 		func(on: bool) -> void: _toggles.set_sky_off(not on))
+	_toggle_checks["color"] = _toggle_row(_scene_box, "(C)olor",
+		func() -> bool: return not _toggles.is_color_off(),
+		func(on: bool) -> void: _toggles.set_color_off(not on))
 
 
 func _refresh_toggles() -> void:
@@ -1251,6 +1257,7 @@ func _refresh_toggles() -> void:
 	(_toggle_checks["textures"] as CheckButton).set_pressed_no_signal(not _toggles.is_textures_off())
 	(_toggle_checks["lighting"] as CheckButton).set_pressed_no_signal(not _toggles.is_lighting_off())
 	(_toggle_checks["sky"] as CheckButton).set_pressed_no_signal(not _toggles.is_sky_off())
+	(_toggle_checks["color"] as CheckButton).set_pressed_no_signal(not _toggles.is_color_off())
 
 
 func _build_camera_controls(parent: Container) -> void:

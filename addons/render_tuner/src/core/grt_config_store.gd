@@ -70,10 +70,12 @@ static func scene_section_for(scene: Node) -> String:
 	return scene.scene_file_path
 
 
-## The settings dict stored for `scope`, or {} when none.
+## A copy of the settings dict stored for `scope`, or {} when none. A copy,
+## because changing the stored dict in place would make save_settings() see
+## no change and skip the write.
 func load_settings(scope: String) -> Dictionary:
 	var value: Variant = get_value(scope, SETTINGS_KEY, {})
-	return value if value is Dictionary else {}
+	return (value as Dictionary).duplicate(true) if value is Dictionary else {}
 
 
 ## Replaces the settings dict stored for `scope`. The autoload composes the

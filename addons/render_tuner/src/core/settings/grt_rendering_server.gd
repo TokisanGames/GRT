@@ -179,6 +179,44 @@ func has_target() -> bool:
 	return true
 
 
+## Setter group -> the function _send() calls, for tooltips.
+const SETTERS: Dictionary = {
+	"ssao": "RenderingServer.environment_set_ssao_quality",
+	"ssil": "RenderingServer.environment_set_ssil_quality",
+	"sdfgi_rays": "RenderingServer.environment_set_sdfgi_ray_count",
+	"sdfgi_converge": "RenderingServer.environment_set_sdfgi_frames_to_converge",
+	"sdfgi_lights": "RenderingServer.environment_set_sdfgi_frames_to_update_light",
+	"directional_atlas": "RenderingServer.directional_shadow_atlas_set_size",
+	"directional_soft": "RenderingServer.directional_soft_shadow_filter_set_quality",
+	"positional_soft": "RenderingServer.positional_soft_shadow_filter_set_quality",
+	"volumetric_fog_volume": "RenderingServer.environment_set_volumetric_fog_volume_size",
+	"volumetric_fog_filter": "RenderingServer.environment_set_volumetric_fog_filter_active",
+	"glow_upscale": "RenderingServer.environment_glow_set_use_bicubic_upscale",
+	"roughness_limiter": "RenderingServer.screen_space_roughness_limiter_set_active",
+	"decals_filter": "RenderingServer.decals_set_filter",
+	"light_projectors_filter": "RenderingServer.light_projectors_set_filter",
+	"sss_quality": "RenderingServer.sub_surface_scattering_set_quality",
+	"sss_scale": "RenderingServer.sub_surface_scattering_set_scale",
+	"voxel_gi_quality": "RenderingServer.voxel_gi_set_quality",
+	"gi_half_resolution": "RenderingServer.gi_set_use_half_resolution",
+	"ssr_half_size": "RenderingServer.environment_set_ssr_half_size",
+	"dof_shape": "RenderingServer.camera_attributes_set_dof_blur_bokeh_shape",
+	"dof_quality": "RenderingServer.camera_attributes_set_dof_blur_quality",
+}
+
+
+## The project setting the value starts from (its docs describe it), and
+## the RenderingServer function it is applied through.
+func doc_ref(key: String) -> Dictionary:
+	for spec: Dictionary in ENTRIES:
+		if spec["key"] == key:
+			var ref: Dictionary = {"class": "ProjectSettings", "member": spec["path"]}
+			if SETTERS.has(spec["group"]):
+				ref["call"] = SETTERS[spec["group"]]
+			return ref
+	return {}
+
+
 func get_live(key: String) -> Variant:
 	return _state.get(key)
 

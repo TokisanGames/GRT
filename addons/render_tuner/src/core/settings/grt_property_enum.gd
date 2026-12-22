@@ -92,6 +92,12 @@ func target_class_name() -> String:
 	return ""
 
 
+func doc_ref(key: String) -> Dictionary:
+	if not has_key(key):
+		return {}
+	return {"class": extra_keys.get(key, target_class_name()), "member": key}
+
+
 func section_contributions() -> Array:
 	if _was_built:
 		return _built

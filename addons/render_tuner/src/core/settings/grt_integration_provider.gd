@@ -114,6 +114,12 @@ func section_contributions() -> Array:
 	return _contributions
 
 
+func doc_ref(key: String) -> Dictionary:
+	if not has_key(key):
+		return {}
+	return {"class": class_name_str, "member": key, "script": _script}
+
+
 ## Points the provider at `node` (null unbinds). Returns true when the bound
 ## node changed; the facade then captures a baseline and replays overrides.
 func bind(node: Node) -> bool:

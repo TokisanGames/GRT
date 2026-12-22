@@ -90,6 +90,10 @@ const _TYPE_SUFFIX: Dictionary = {
 
 ## Font size of the selector buttons (mode strips and tabs).
 const SELECTOR_FONT_SIZE: int = 13
+## Marks the label of a setting read only at startup; the legend under the
+## sections says what it means.
+const RESTART_MARK: String = "*"
+const RESTART_TEXT: String = "Project setting: saved to project.godot and applied on the next engine restart."
 
 
 func _ready() -> void:
@@ -206,6 +210,7 @@ func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
 		else:
 			_build_section(box, meta)
 	_persistent_rows = false
+	_build_restart_legend()
 	_build_module_note()
 	_update_section_headers()
 
@@ -896,12 +901,14 @@ func _render_scope_rows(parent: Container, rows: Array) -> void:
 			target = block
 		if new_group:
 			_add_group_separator(target)
-		if gate_blocks.has(_row_id(row)):
-			_render_gate(target, gate_blocks[_row_id(row)], row)
-		elif not _add_row_entry(target, row):
-			continue
+		var shown: Dictionary = row
 		if row.get("note", "") == "restart":
-			_add_restart_note(target)
+			shown = row.duplicate()
+			shown["label"] = str(row["label"]) + " " + RESTART_MARK
+		if gate_blocks.has(_row_id(row)):
+			_render_gate(target, gate_blocks[_row_id(row)], shown)
+		else:
+			_add_row_entry(target, shown)
 
 
 ## "source/key": how gates are named in "gated_by".
@@ -942,7 +949,8 @@ func _render_gate(parent: Container, blocks: Array[VBoxContainer], gate: Diction
 		_settings.set_value(source, key, on)
 		for block: VBoxContainer in blocks:
 			block.visible = on)
-	_add_row(parent, gate["label"], check, null, key)
+	var row_box: HBoxContainer = _add_row(parent, gate["label"], check, null, key)
+	_attach_doc(row_box.get_child(0) as Control, source, key)
 	_register_refresher(check, func() -> void:
 		var on: bool = bool(_settings.get_value(source, key))
 		check.set_pressed_no_signal(on)
@@ -1008,6 +1016,64 @@ func _track_setting_row(row_box: HBoxContainer, source: String, key: String) -> 
 		"label": row_box.get_child(0) as RichTextLabel}
 	_row_states.append(state)
 	_update_row_state(state)
+	_attach_doc(row_box.get_child(0) as Control, source, key)
+
+
+## Gives a setting row's label a tooltip from the engine's class reference:
+## where the setting lives in the API and its description (GRTDocs). Built
+## the first time the mouse enters the label, after any tooltip the row set
+## ("Click to reset to default"), which stays at the end.
+func _attach_doc(label: Control, source: String, key: String) -> void:
+	GRTDocs.request()
+	if label.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.mouse_entered.connect(func() -> void:
+		if label.has_meta("doc_done"):
+			return
+		label.set_meta("doc_done", true)
+		label.tooltip_text = _doc_tooltip(source, key, label.tooltip_text))
+
+
+## The tooltip for one setting: its API path, its description, what each of
+## its options does, the restart note, then `hint`.
+func _doc_tooltip(source: String, key: String, hint: String) -> String:
+	var provider: GRTSettingsProvider = _settings.catalog.get_provider(source)
+	if provider == null:
+		return hint
+	var ref: Dictionary = provider.doc_ref(key)
+	var entry: Dictionary = provider.schema_entry(key)
+	var parts: PackedStringArray = []
+	var width: int = GRTDocs.WRAP
+	if not ref.is_empty():
+		var cls: String = ref["class"]
+		var member: String = ref["member"]
+		var path: String = ("%s: %s" if cls == "ProjectSettings" else "%s.%s") % [cls, member]
+		if ref.has("call"):
+			path = "%s()\n%s" % [ref["call"], path]
+		parts.append(path)
+		var description: String = GRTDocs.describe(ref)
+		var documented: Dictionary = GRTDocs.enum_values(ref) \
+				if entry.get("type", "") == "enum" else {}
+		var option_lines: PackedStringArray = []
+		var options: Array = entry.get("options", [])
+		var values: Array = entry.get("values", range(options.size()))
+		for i: int in options.size():
+			var text: String = documented.get(str(values[i]), "")
+			if not text.is_empty():
+				option_lines.append("%s: %s" % [options[i], text])
+		width = GRTDocs.width_for(description + "\n".join(option_lines))
+		if not description.is_empty():
+			parts.append(GRTDocs.wrap(description, "", width))
+		var wrapped: PackedStringArray = []
+		for line: String in option_lines:
+			wrapped.append(GRTDocs.wrap(line, "    ", width))
+		if not wrapped.is_empty():
+			parts.append("\n".join(wrapped))
+	if bool(entry.get("restart", false)):
+		parts.append(GRTDocs.wrap(RESTART_MARK + " " + RESTART_TEXT, "", width))
+	if not hint.is_empty():
+		parts.append(hint)
+	return "\n\n".join(parts)
 
 
 func _update_row_states() -> void:
@@ -1196,14 +1262,14 @@ func _add_enum_row(parent: Container, row: Dictionary) -> void:
 		select.select(value_index if value_index >= 0 else 0))
 
 
-## Restart-required entries note (multi-bounce AO and future project rows).
-func _add_restart_note(parent: Container) -> void:
-	var note: Label = named(Label.new(), "Restart Note")
-	note.text = "Project setting: applied on the next engine restart."
+## The legend for RESTART_MARK, under the sections.
+func _build_restart_legend() -> void:
+	var note: Label = named(Label.new(), "Restart Legend")
+	note.text = RESTART_MARK + " " + RESTART_TEXT
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 11)
 	note.modulate = Color(1.0, 1.0, 1.0, 0.6)
-	parent.add_child(note, true)
+	_sections_parent.add_child(note, true)
 
 
 # --- Family selection -------------------------------------------------------

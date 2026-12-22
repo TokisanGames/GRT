@@ -47,6 +47,7 @@ src/
       grt_project_settings.gd      GRTProjectSettings: rendering project settings
       grt_integration_provider.gd  GRTIntegrationProvider: settings of another plugin's node
       grt_routes.gd                GRTRoutes: which section shows each setting, and the blocklist
+      grt_docs.gd                  GRTDocs: tooltip text from the editor's cached class reference
       grt_layout.gd                GRTLayout: section order, and a project's own hidden/renamed rows
       grt_prefs.gd                 GRTPrefs: GRT's own preferences (hotkey, save on/off, scopes)
 

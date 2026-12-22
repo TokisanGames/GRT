@@ -90,6 +90,10 @@ func has_target() -> bool:
 	return true
 
 
+func doc_ref(key: String) -> Dictionary:
+	return {"class": "ProjectSettings", "member": key} if has_key(key) else {}
+
+
 func get_live(key: String) -> Variant:
 	if not has_key(key):
 		return null

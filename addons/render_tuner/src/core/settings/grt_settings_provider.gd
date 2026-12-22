@@ -41,6 +41,13 @@ func is_available() -> bool:
 	return not schema.is_empty()
 
 
+## Where `key` lives in the engine API, for tooltips: {"class", "member"}
+## (a property, or a project setting under "ProjectSettings"), plus "call"
+## when GRT applies it through a function. {} when there is no such place.
+func doc_ref(_key: String) -> Dictionary:
+	return {}
+
+
 func schema_entry(key: String) -> Dictionary:
 	for entry: Dictionary in schema:
 		if entry["key"] == key:

@@ -163,4 +163,6 @@ func routed_row(entry: Dictionary, route: Dictionary, meta: Dictionary,
 	row["hidden"] = bool(meta.get("hidden", false))
 	if bool(meta.get("apply_on_release", false)):
 		row["apply_on_release"] = true
+	if not bool(meta.get("persist", true)):
+		row["persist"] = false
 	return row

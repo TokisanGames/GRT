@@ -165,7 +165,8 @@ const ROUTES: Array = [
 ## Per-setting fixes, by "<source>/<key>": label, range (min/max/step),
 ## options/values (an enum the engine only hints as a number), hidden (listed
 ## but never shown: a selector owns it), gate (shown as its section's switch),
-## apply_on_release (each write costs engine work).
+## apply_on_release (each write costs engine work), persist: false (live only,
+## never saved: a debug view left on would hide the game on the next run).
 const KEYS: Dictionary = {
 	# Owned by the AO / GI selectors.
 	"environment/ssao_enabled": {"hidden": true},
@@ -187,6 +188,7 @@ const KEYS: Dictionary = {
 	"light/shadow_contact_shadows_allow": {"label": "Contact Shadows", "gate": true},
 	"light/shadow_contact_shadows_blur": {"label": "Contact Shadow Blur"},
 
+	"viewport/debug_draw": {"persist": false},
 	"viewport/vrs_mode": {"label": "VRS Mode"},
 	"viewport/vrs_update_mode": {"label": "VRS Update Mode"},
 	"viewport/use_taa": {"label": "TAA"},

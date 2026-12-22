@@ -10,12 +10,15 @@ extends GRTSettingsProvider
 ## Writes persist via ProjectSettings.save() (project.godot) and need an
 ## engine restart to take effect, which the panel notes next to the rows.
 
-## {path, label, type, section, scope, effect, minor: engine minor version
-## that introduced the setting (0 = any Godot 4.x), restart}.
+## {path, label, type, section, scope, effect, gate_exempt, minor: engine
+## minor version that introduced the setting (0 = any Godot 4.x), restart}.
 const ENTRIES: Array[Dictionary] = [
+	# Brightens ambient light by the albedo wherever there is occlusion,
+	# whatever the AO source (or none): a lights and shadows setting, shown
+	# with the shadows whether or not the sun casts them.
 	{"path": "rendering/lights_and_shadows/multi_bounce_occlusion/enabled",
 		"label": "Multi-bounce AO", "type": "bool",
-		"section": "ao", "scope": "ssao", "effect": "ssao", "minor": 8},
+		"section": "shadows", "gate_exempt": true, "minor": 8},
 ]
 
 

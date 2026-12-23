@@ -73,6 +73,13 @@ var fade_length: float = 20.0
 var denoise_passes: int = 2
 ## Rerandomizes the dithering each frame; only useful with TAA.
 var temporal_noise: bool = false
+## The main pass's per-pixel sample pattern. White is upstream's hash: its
+## grain spans every frequency, so the filter needs many passes (and blurs).
+## Hilbert R2 is XeGTAO's low-discrepancy noise, which a light filter
+## removes while keeping detail.
+var sample_noise: int = SampleNoise.WHITE
+
+enum SampleNoise { WHITE, HILBERT_R2 }
 
 # --- Internal state ---------------------------------------------------------
 
@@ -204,6 +211,8 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 1, "max": 8, "default": 2},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
 		"min": 0, "max": 1, "step": 1, "default": 0},
+	{"key": "sample_noise", "label": "Sample Noise", "type": "enum",
+		"options": ["White", "Hilbert R2"], "default": SampleNoise.WHITE},
 ]
 
 
@@ -233,6 +242,8 @@ func apply_setting(key: String, value: Variant) -> void:
 			_request_main_rebuild()
 		"temporal_noise":
 			temporal_noise = bool(value)
+		"sample_noise":
+			sample_noise = int(value)
 		_:
 			set(key, value)
 
@@ -394,7 +405,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		_unproject_params.x, _unproject_params.y, _unproject_params.z, _unproject_params.w,
 		_projection_params.x, _projection_params.y, _projection_params.z, _projection_params.w,
 		_max_apparent_coefficient, _main_mip_bias, 1.0 / max_slope_compensation, backface_threshold,
-		backface_boost, 0, 0,
+		backface_boost, sample_noise, Engine.get_frames_drawn() % 64 if temporal_noise else 0,
 		fade.y,  # A float in a uint slot: the shader reads its bits.
 	]), size)
 

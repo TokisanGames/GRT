@@ -445,6 +445,39 @@ struct CORTAOMainPassParameters {
 };
 
 
+//GRT: the main pass's per-pixel random numbers. Mode 0 (params._padding0)
+//is upstream's white-noise hash; mode 1 is XeGTAO's spatio-temporal noise
+//(a Hilbert curve over a 64x64 tile walked with the R2 sequence; Intel, MIT
+//licence), which a small spatial filter removes far better. _padding1 is the
+//temporal index (0 while the noise doesn't change from frame to frame).
+cortao_uint cortao_hilbertIndex(cortao_uint2 p) {
+	cortao_uint index = 0u;
+	for(cortao_uint halfSize = 32u; halfSize > 0u; halfSize >>= 1u) {
+		cortao_uint quadrantX = (p.x & halfSize) != 0u ? 1u : 0u;
+		cortao_uint quadrantY = (p.y & halfSize) != 0u ? 1u : 0u;
+		index += halfSize * halfSize * ((3u * quadrantX) ^ quadrantY);
+		if(quadrantY == 0u) {
+			if(quadrantX == 1u) {
+				p = ~p; //Mirror; only the lower bits are used from here on.
+			}
+			p = p.yx;
+		}
+	}
+	return index;
+}
+
+cortao_uint2 cortao_sampleNoise(cortao_uint2 pixelCoords, CORTAOMainPassParameters params) {
+	if(params._padding0 == 0u) {
+		return cortao_hash(cortao_seed(pixelCoords) + cortao_unpack16(params.randomSeed));
+	}
+	cortao_uint index = cortao_hilbertIndex(pixelCoords % 64u) + 288u * (params._padding1 % 64u);
+	cortao_float2 r2 = fract(0.5 + cortao_float(index) * cortao_float2(0.75487766624669276005, 0.5698402909980532659114));
+	//24 bits of each value, shifted up. The lowest bit of x picks the sample
+	//spiral's direction: a checkerboard balances it in every 2x2 block.
+	cortao_uint2 high = cortao_uint2(r2 * 16777216.0) << 8u;
+	return high | cortao_uint2((pixelCoords.x ^ pixelCoords.y) & 1u, 0u);
+}
+
 //Public functions
 
 cortao_half3 cortao_rayDirection(cortao_uint rayIndex) {
@@ -704,7 +737,7 @@ void cortao_mainPass(cortao_uint2 pixelCoords, CORTAOMainPassParameters params) 
 
 	
 	//Setup a set of random variables used during the setup code
-	cortao_uint2 random = cortao_hash(cortao_seed(pixelCoords) + cortao_unpack16(params.randomSeed));
+	cortao_uint2 random = cortao_sampleNoise(pixelCoords, params); //GRT: see cortao_sampleNoise
 	
 	cortao_float randomSampleRotation = cortao_float(random.x) * (cortao_float(CORTAO_PI2) / cortao_float(0xFFFFFFFFu));
 	cortao_float offsetDither = cortao_float(random.y) * (1.0 / cortao_float(0xFFFFFFFFu));

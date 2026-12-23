@@ -132,6 +132,14 @@ query OPTIONS14, so the failure would surface at pipeline creation.
   bits).
 - **Small views:** views under 16 pixels on a side, too small for the MIP
   chain, get no AO.
+- **Sample noise (the one change to upstream's algorithm).** The main pass
+  draws its per-pixel random numbers through `cortao_sampleNoise`, which the
+  generator puts in place of upstream's hash. Sample Noise "White" is
+  upstream's hash; "Hilbert R2" is XeGTAO's low-discrepancy noise (a Hilbert
+  curve over a 64×64 tile walked with the R2 sequence), which the filter
+  removes in fewer passes. Its lowest bit, which picks the sample spiral's
+  direction, is a checkerboard. The mode and the temporal index ride in the
+  main pass parameters' padding.
 - **"v1" is the port's scope label**, not an upstream version number. Upstream
   is v1.0.3; there is no "v2" being withheld.
 
@@ -170,7 +178,8 @@ It emits:
   function);
 - the current filter/16-bit/projection defines.
 
-The algorithm code is upstream-verbatim apart from those wrappers. The
+The algorithm code is upstream-verbatim apart from those wrappers and the
+sample-noise hook (`patch_main` in the generator). The
 generated files are checked against the repository; rerunning the generator
 without an upstream change must produce byte-identical output. If a new
 version adds or changes `AO_SCHEMA` permutations, update the `VERSIONS` table

@@ -424,10 +424,10 @@ func next_view() -> View:
 
 
 func _apply_scope_prefs() -> void:
-	scopes.shown = bool(autoload.prefs.get_value("scopes", true))
+	scopes.shown = bool(autoload.prefs.get_value("scopes", false))
 	scopes.zebra = bool(autoload.prefs.get_value("zebra", false))
 	for id: String in GRTScopes.IDS:
-		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, false)))
+		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, true)))
 
 
 ## Smaller, tighter tooltip text than the engine default, on a nearly
@@ -640,7 +640,7 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_Z:
 			autoload.prefs.set_value("zebra", not bool(autoload.prefs.get_value("zebra", false)))
 		KEY_V:
-			autoload.prefs.set_value("scopes", not bool(autoload.prefs.get_value("scopes", true)))
+			autoload.prefs.set_value("scopes", not bool(autoload.prefs.get_value("scopes", false)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			load_slot(event.physical_keycode - KEY_0)
 		KEY_TAB:

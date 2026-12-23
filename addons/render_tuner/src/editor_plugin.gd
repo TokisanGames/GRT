@@ -140,11 +140,11 @@ func _sync_menu() -> void:
 			bool(_prefs.get_value("overlay_in_export", false)))
 	popup.set_item_text(popup.get_item_index(Item.HOTKEY),
 			"Change overlay hotkey (%s)..." % _prefs.hotkey_label())
-	popup.set_item_checked(popup.get_item_index(Item.SCOPES), bool(_prefs.get_value("scopes", true)))
+	popup.set_item_checked(popup.get_item_index(Item.SCOPES), bool(_prefs.get_value("scopes", false)))
 	popup.set_item_checked(popup.get_item_index(Item.ZEBRA), bool(_prefs.get_value("zebra", false)))
 	for i: int in GRTScopes.IDS.size():
 		popup.set_item_checked(popup.get_item_index(Item.SCOPE_FIRST + i),
-				bool(_prefs.get_value("scope_" + GRTScopes.IDS[i], false)))
+				bool(_prefs.get_value("scope_" + GRTScopes.IDS[i], true)))
 
 
 func _on_menu_id(id: int) -> void:
@@ -156,14 +156,14 @@ func _on_menu_id(id: int) -> void:
 		Item.HOTKEY:
 			_ask_hotkey()
 		Item.SCOPES:
-			_save_pref("scopes", not bool(_prefs.get_value("scopes", true)))
+			_save_pref("scopes", not bool(_prefs.get_value("scopes", false)))
 			_apply_scopes()
 		Item.ZEBRA:
 			_save_pref("zebra", not bool(_prefs.get_value("zebra", false)))
 			_apply_scopes()
 		_:
 			var key: String = "scope_" + GRTScopes.IDS[id - Item.SCOPE_FIRST]
-			_save_pref(key, not bool(_prefs.get_value(key, false)))
+			_save_pref(key, not bool(_prefs.get_value(key, true)))
 			_apply_scopes()
 	_sync_menu()
 
@@ -189,10 +189,10 @@ func _attach_scopes() -> void:
 func _apply_scopes() -> void:
 	if _scopes == null or not is_instance_valid(_scopes):
 		return
-	_scopes.shown = bool(_prefs.get_value("scopes", true))
+	_scopes.shown = bool(_prefs.get_value("scopes", false))
 	_scopes.zebra = bool(_prefs.get_value("zebra", false))
 	for id: String in GRTScopes.IDS:
-		_scopes.set_scope(id, bool(_prefs.get_value("scope_" + id, false)))
+		_scopes.set_scope(id, bool(_prefs.get_value("scope_" + id, true)))
 
 
 func _on_editor_focus() -> void:

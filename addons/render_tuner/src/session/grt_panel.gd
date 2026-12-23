@@ -353,13 +353,13 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	refresh_hotkey_label()
 	settings_content = _scopes_box
 	var scopes_check: CheckButton = _toggle_row(settings_content, "Show (V)ideo scopes",
-		func() -> bool: return bool(_prefs.get_value("scopes", true)),
+		func() -> bool: return bool(_prefs.get_value("scopes", false)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
 	_tip(scopes_check, "Shows the scopes turned on below, or hides them all.")
 	for id: String in GRTScopes.IDS:
 		var key: String = "scope_" + id
 		var scope_check: CheckButton = _toggle_row(settings_content, GRTScopes.LABELS[id] + " scope",
-			func() -> bool: return bool(_prefs.get_value(key, false)),
+			func() -> bool: return bool(_prefs.get_value(key, true)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
 		_tip(scope_check, "Shows this video scope at the bottom of the view, in every view.")
 	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
@@ -372,7 +372,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 		elif key == "pause_game":  # The P key.
 			pause_check.set_pressed_no_signal(bool(_prefs.get_value("pause_game", true)))
 		elif key == "scopes":  # The V key.
-			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", true))))
+			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", false))))
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")

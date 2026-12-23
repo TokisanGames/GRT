@@ -22,11 +22,11 @@ const DEFAULTS: Dictionary = {
 	"overlay_in_export": false,
 	"hotkey_key": KEY_QUOTELEFT,
 	"hotkey_mods": 2,
-	"scopes": true,
-	"scope_waveform": false,
-	"scope_parade": false,
-	"scope_vector": false,
-	"scope_histogram": false,
+	"scopes": false,
+	"scope_waveform": true,
+	"scope_parade": true,
+	"scope_vector": true,
+	"scope_histogram": true,
 	"zebra": false,
 }
 

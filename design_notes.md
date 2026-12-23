@@ -107,7 +107,7 @@ Settings generally go in one file, `grt_config.ini`, with some specific settings
 - When run from the editor it uses: `res://grt_config.ini`, so changes can be committed in git with the project.
 - On exported games, it reads `res://grt_config.ini` for defaults, then uses: `user://grt_config.ini` for the local configuration.
 
-Each panel section has a Global layer, shared by every scene, and a Scene layer per scene. The section shows and edits the one selected for it in that scene: a scene's values don't override Global unless Scene is selected. Selecting Scene the first time copies Global. A section's reset button clears its selected layer.
+Each panel section has a Global layer, shared by every scene, and a Scene layer per scene. The section shows and edits the one selected for it in that scene: a scene's values don't override Global unless Scene is selected. Selecting Scene the first time copies Global. A section's reset button clears its selected layer (Scene reverts to Global, Global to the project settings) or, on Global, sets every value to its default, the state that shows the section's title upright.
 
 Compare moves a section to the top of the panel and shows slots 1 ... 0 in the title bar. A slot holds the values of every compared section; the first compared section's values go into slot 1, and a section added later gets its values in every filled slot. Loading a slot (its button or number key) writes into each section's selected layer, so the layers always hold what is on screen. Removing a section removes it from every slot; removing the last one clears them. Each slot shows the GPU frame time measured while it was on screen, for this session only.
 

@@ -61,7 +61,12 @@ var _compare_box: VBoxContainer
 ## Section id -> {"section": its VBox, "sep": the line above it}, in panel order.
 var _section_nodes: Dictionary = {}
 ## Asks before a section's "!" clears its selected layer.
+## A section's reset dialog: Clear Scene with Scene selected; Clear GRT or
+## Set to Defaults with Global.
 var _clear_layer_dialog: ConfirmationDialog
+var _clear_layer_scene: Button
+var _clear_layer_global: Button
+var _clear_layer_defaults: Button
 var _clear_layer_section: String = ""
 ## "!" Clear All GRT Settings button and its confirmation.
 var _clear_all_button: Button
@@ -384,11 +389,21 @@ func _build_clear_all() -> void:
 		_clear_compare_button.visible = not _tuner.autoload.layers.compared().is_empty()
 		_clear_all_dialog.reset_size()
 		_clear_all_dialog.popup_centered())
-	_clear_layer_dialog = _dialog("Clear Layer", "Clear Section", "")
-	_accent_button(_clear_layer_dialog.get_ok_button())
-	_clear_layer_dialog.ok_button_text = "Clear"
-	_clear_layer_dialog.confirmed.connect(func() -> void:
-		_tuner.clear_layer(_clear_layer_section))
+	_clear_layer_dialog = _dialog("Clear Layer", "Reset Section", "")
+	_clear_layer_dialog.get_ok_button().visible = false
+	# Added right to left: Defaults, GRT (or Scene), Cancel.
+	_clear_layer_global = _clear_layer_dialog.add_button("Clear GRT", false, "global")
+	_clear_layer_scene = _clear_layer_dialog.add_button("Clear Scene", false, "scene")
+	_clear_layer_defaults = _clear_layer_dialog.add_button("Set to Defaults", false, "defaults")
+	for button: Button in [_clear_layer_global, _clear_layer_scene, _clear_layer_defaults]:
+		_accent_button(button)
+	_clear_layer_dialog.custom_action.connect(func(action: StringName) -> void:
+		_clear_layer_dialog.hide()
+		if String(action) == "defaults":
+			_tuner.set_section_defaults(_clear_layer_section)
+		else:
+			_tuner.clear_layer(_clear_layer_section)
+		refresh_layers())
 
 
 ## A confirmation dialog in the tuner's look, added to the panel.
@@ -507,13 +522,19 @@ func _build_layer_controls() -> void:
 		clear.icon = _icon("RotateLeft")
 		_style_icon_button(clear)
 		clear.focus_mode = Control.FOCUS_NONE
-		clear.tooltip_text = "Clear %s's values in the selected layer (Global or Scene)." % title
+		clear.tooltip_text = ("Reset %s: clear its Scene values (back to Global), "
+				+ "or its Global values (back to the project settings), or set it to defaults.") % title
 		clear.pressed.connect(func() -> void:
 			_clear_layer_section = section_id
-			var which: String = "Scene" if _tuner.autoload.layers.layer(section_id) == "scene" else "Global"
-			_clear_layer_dialog.dialog_text = ("Clear %s's %s values?\n%s" % [title, which,
-					"It goes back to Global." if which == "Scene"
-					else "It goes back to the game's own values."])
+			var scene: bool = _tuner.autoload.layers.layer(section_id) == "scene"
+			_clear_layer_scene.visible = scene
+			_clear_layer_global.visible = not scene
+			_clear_layer_defaults.visible = not scene
+			_clear_layer_dialog.dialog_text = ("%s uses this scene's values.\n\n"
+					+ "Clear Scene: revert to Global.") % title if scene \
+					else ("%s uses the Global values.\n\n"
+					+ "Clear GRT: revert to the project settings.\n"
+					+ "Set to Defaults: set every value to its default.") % title
 			_clear_layer_dialog.reset_size()
 			_clear_layer_dialog.popup_centered())
 		row.add_child(clear, true)

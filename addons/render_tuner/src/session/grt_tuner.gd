@@ -770,13 +770,26 @@ func select_layer(section: String, which: String) -> void:
 	_after_layers_changed()
 
 
-## Clears `section`'s selected layer (its reset button).
+## Clears `section`'s selected layer (its reset button): Scene goes back to
+## Global, Global to the game's own values.
 func clear_layer(section: String) -> void:
 	_clearing = true
 	autoload.layers.clear_layer(section)
 	_clearing = false
 	_after_layers_changed()
 
+
+## Sets every value of `section` to its default (what a label click
+## restores), in its selected layer. The effect selection stays.
+func set_section_defaults(section: String) -> void:
+	_clearing = true
+	var settings: GRTSettings = autoload.settings
+	for row: Dictionary in settings.get_rows(section):
+		var value: Variant = settings.get_default(row["source"], row["key"])
+		if value != null and not settings.row_hidden(row):
+			settings.set_value(row["source"], row["key"], value)
+	_clearing = false
+	_after_layers_changed()
 
 
 ## Shows `text` for a moment in the lower third of the screen.

@@ -30,6 +30,9 @@ var viewport: Viewport
 var host_camera: Camera3D
 ## Set by a tuner session to its fly camera; null while the game owns the view.
 var camera_override: Camera3D
+## The session's fly camera while one is open, even while it stands aside
+## (Pause the game off): never the game's camera, even when it is current.
+var session_camera: Camera3D
 ## The camera that renders the view: camera_override if set, else host_camera.
 var camera: Camera3D
 var environment: Environment
@@ -69,6 +72,11 @@ func resolve(tree: SceneTree) -> bool:
 	else:
 		var game_viewport: Viewport = find_game_viewport(tree_root)
 		new_host = game_viewport.get_camera_3d() if game_viewport != null else null
+		if new_host != null and new_host == session_camera:
+			# Current for a moment (it makes itself current once more after
+			# spawning): the game's camera is still the one it had.
+			new_host = host_camera if is_instance_valid(host_camera) \
+					and host_camera != session_camera else null
 	var new_camera: Camera3D = override if override != null else new_host
 	var new_viewport: Viewport = null
 	if new_camera != null and new_camera.is_inside_tree():

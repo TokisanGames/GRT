@@ -118,6 +118,7 @@ func _ready() -> void:
 	# lives in the viewport that actually shows the game's 3D. Core then
 	# renders through it until the session closes.
 	camera = GRTFlyCamera.spawn(_prev_camera, scene.viewport)
+	scene.session_camera = camera
 	scene.camera_override = camera
 	_wire_camera()
 	autoload.retarget()
@@ -212,6 +213,12 @@ func _process(delta: float) -> void:
 		# renders through a different viewport than the tuner lives in.
 		if camera.get_viewport().get_camera_3d() != camera:
 			camera.make_current()
+	elif camera != null and is_instance_valid(camera) \
+			and camera.get_viewport().get_camera_3d() == camera:
+		# The game runs on its own camera: give the view back to it.
+		var game_camera: Camera3D = view_camera()
+		if game_camera != null:
+			game_camera.make_current()
 	# Per-frame checks are property reads only — never tree scans: a scan of
 	# a large game tree (find_children walks every node and its script chain)
 	# costs hundreds of ms and hitches the frame. Structural changes (cameras,
@@ -265,6 +272,7 @@ func _exit_tree() -> void:
 		_prev_camera.make_current()
 	if scene != null:
 		scene.camera_override = null
+		scene.session_camera = null
 		autoload.retarget()
 	get_tree().paused = _was_paused
 	Input.set_mouse_mode(_prev_mouse_mode)

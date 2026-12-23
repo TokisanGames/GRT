@@ -5,13 +5,17 @@ extends Node
 ## installs the plugin and the autoload, and GRT consumes nothing until the
 ## session opens.
 ##
-## Opening: pauses the tree (unless the "Pause the game" preference is
-## off), captures the mouse, spawns a GRTFlyCamera that
+## Opening: pauses the tree, captures the mouse, spawns a GRTFlyCamera that
 ## copies the currently active camera's transform and FOV, and builds the
 ## settings panel, HUD and root-level input shim in a CanvasLayer raised above
 ## the game's UI. Closing (X button or the hotkey again) frees all of that,
 ## restores the pre-open pause state and mouse mode, and hands the effects and
 ## scene toggles back to the game's current camera.
+##
+## With the "Pause the game" preference off the game keeps running and keeps
+## its own camera: the fly camera stands aside (the R key, Esc, clicks and the
+## mouse go to the game) and the effects follow the game's camera. Turning the
+## preference back on starts the fly camera from the game's view.
 ##
 ## The fly camera does not show the host's depth of field (it carries its own
 ## copy of the camera attributes with both DOF directions forced off, until
@@ -58,6 +62,7 @@ var _prev_mouse_mode: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
 ## The game's current camera at open. Restored at close: the fly camera took
 ## "current" from it, so handing the view back is part of teardown.
 var _prev_camera: Camera3D
+var _flying: bool = false
 ## The engine's built-in default theme, assigned to the panel and HUD roots.
 ## An empty Theme is not enough: theme lookups walk past themes that lack an
 ## item, so the game's project theme would still style everything. Assigning
@@ -116,6 +121,7 @@ func _ready() -> void:
 	scene.camera_override = camera
 	_wire_camera()
 	autoload.retarget()
+	_flying = true
 	effects = autoload.effects
 	toggles = autoload.toggles
 
@@ -134,14 +140,59 @@ func _ready() -> void:
 
 	# The session opens in mouse-free mode so the operator can use the panel
 	# right away; clicking the game view recaptures it for flying.
-	if pauses_game():
-		get_tree().paused = true
+	_apply_pause()
 
 
 ## True while the "Pause the game" preference is on (the default). Off, the
-## game keeps running under the overlay and keeps its own pause state.
+## game keeps running under the overlay, with its own pause state and camera.
 func pauses_game() -> bool:
 	return bool(autoload.prefs.get_value("pause_game", true))
+
+
+## True while the session renders through its fly camera (the game paused);
+## false while the game's own camera renders (Pause the game off).
+func flying() -> bool:
+	return _flying and camera != null and is_instance_valid(camera)
+
+
+## Pauses the game and flies, or gives the game back its pause state and its
+## camera, as the "Pause the game" preference says.
+func _apply_pause() -> void:
+	var fly: bool = pauses_game()
+	get_tree().paused = true if fly else _was_paused
+	if camera == null or not is_instance_valid(camera):
+		return
+	var game_camera: Camera3D = scene.host_camera if is_instance_valid(scene.host_camera) \
+			else (_prev_camera if is_instance_valid(_prev_camera) else null)
+	if fly and not _flying:
+		# Fly on from where the game's view is now.
+		if game_camera != null:
+			camera.copy_pose_from(game_camera)
+		scene.camera_override = camera
+		camera.make_current()
+	elif not fly:
+		scene.camera_override = null
+		if game_camera != null:
+			game_camera.make_current()
+		elif camera.current:
+			camera.clear_current(true)
+		if _mouse_captured:
+			release_mouse()
+	_flying = fly
+	# A hidden fly camera must not move on the game's keys or mouse.
+	camera.set_physics_process(fly)
+	camera.set_process_unhandled_input(fly)
+	_refresh_scene_refs()
+	if panel != null:
+		panel.set_fly_camera_live(fly)
+
+
+## The camera the session's view renders through: the fly camera, or the
+## game's while it runs.
+func view_camera() -> Camera3D:
+	if flying():
+		return camera
+	return scene.host_camera if scene != null and is_instance_valid(scene.host_camera) else null
 
 
 ## Keeps the tuner in control of the view and of the pause state. Host code
@@ -156,7 +207,7 @@ func _process(delta: float) -> void:
 	# the user has not explicitly released it for panel interaction.
 	if _mouse_captured and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	if camera != null and is_instance_valid(camera):
+	if flying():
 		# Compare within the camera's own viewport: a SubViewport-hosted game
 		# renders through a different viewport than the tuner lives in.
 		if camera.get_viewport().get_camera_3d() != camera:
@@ -167,8 +218,8 @@ func _process(delta: float) -> void:
 	# lights, environments, canvas layers, viewports entering or leaving)
 	# arrive as tree events through the autoload instead (refresh_from_tree).
 	var stale: bool = (scene.sun != null and not is_instance_valid(scene.sun)) \
-			or (effects != null and effects.get_camera() != camera)
-	if camera != null and is_instance_valid(camera):
+			or (effects != null and effects.get_camera() != view_camera())
+	if flying():
 		# The host swapping its camera environment/attributes (day/night,
 		# interiors) or its world's environment.
 		camera.sync_from_host(scene.host_camera)
@@ -208,8 +259,9 @@ func _exit_tree() -> void:
 	camera = null
 	# Give the view back to the game's camera, then let Core re-resolve: the
 	# effects follow the camera that renders now (the game's, or whichever
-	# camera its viewport made current when the game's own was freed).
-	if _prev_camera != null and is_instance_valid(_prev_camera):
+	# camera its viewport made current when the game's own was freed). With
+	# the game running, the camera it has now is already current.
+	if _flying and _prev_camera != null and is_instance_valid(_prev_camera):
 		_prev_camera.make_current()
 	if scene != null:
 		scene.camera_override = null
@@ -238,7 +290,7 @@ func _refresh_scene_refs() -> bool:
 	if not is_inside_tree() or scene == null:
 		return false
 	var attrs_changed: bool = false
-	if camera != null and is_instance_valid(camera):
+	if flying():
 		attrs_changed = camera.sync_from_host(scene.host_camera)
 		scene.camera_override = camera
 	var changed: bool = autoload.retarget()
@@ -253,9 +305,10 @@ func _refresh_scene_refs() -> bool:
 func _reconcile() -> void:
 	_refresh_scene_refs()
 	_refresh_ui_layer()
-	if pauses_game() and not get_tree().paused:
-		get_tree().paused = true
-	if camera != null and is_instance_valid(camera):
+	# After the fly camera's own deferred make_current: with the game running
+	# its camera takes the view back.
+	_apply_pause()
+	if flying():
 		camera.make_current()
 
 
@@ -319,10 +372,11 @@ func _build_ui() -> void:
 			_apply_scope_prefs()
 			set_view(view)
 		elif key == "pause_game":
-			# Off: back to the game's own pause state from before the session.
-			get_tree().paused = true if pauses_game() else _was_paused
+			# Off: back to the game's own pause state and camera.
+			_apply_pause()
 	)
 	set_view(View.PANEL)
+	panel.set_fly_camera_live(flying())
 	_message = GRTPanel.named(Label.new(), "Message")
 	_message.theme = _default_theme
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -559,6 +613,8 @@ func handle_key(event: InputEvent) -> bool:
 		return true
 	if event.echo:
 		return false
+	if not flying() and event.physical_keycode in [KEY_ESCAPE, KEY_R]:
+		return false  # The game's: its own camera is the view.
 	match event.physical_keycode:
 		KEY_F11:
 			_toggle_fullscreen()
@@ -617,7 +673,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_RIGHT and _mouse_captured:
 		release_mouse()
 		get_viewport().set_input_as_handled()
-	elif not _mouse_captured and event.button_index in [MOUSE_BUTTON_LEFT,
+	elif not _mouse_captured and flying() and event.button_index in [MOUSE_BUTTON_LEFT,
 			MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		capture_mouse()
 		get_viewport().set_input_as_handled()

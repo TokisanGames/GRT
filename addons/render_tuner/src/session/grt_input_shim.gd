@@ -46,7 +46,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed \
 			and (event.button_index == MOUSE_BUTTON_WHEEL_UP
 				or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and _flying():
 			# Flying: the wheel is FOV. Consumed here so the game's UI (which
 			# may also use it, e.g. minimap zoom) never sees it.
 			if camera != null and is_instance_valid(camera) \
@@ -58,10 +58,18 @@ func _input(event: InputEvent) -> void:
 		if _route_wheel(event):
 			get_viewport().set_input_as_handled()
 		return
-	if camera == null or not is_instance_valid(camera):
-		return
+	if not _flying():
+		return  # The game runs on its own camera: the mouse is the game's.
 	if camera.handle_look_input(event):
 		get_viewport().set_input_as_handled()
+
+
+## True while the session flies its camera (not while the game runs on its
+## own camera).
+func _flying() -> bool:
+	if camera == null or not is_instance_valid(camera):
+		return false
+	return tuner == null or tuner.flying()
 
 
 ## Routes a released-state wheel event into the tuner UI. Returns false when

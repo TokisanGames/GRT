@@ -16,6 +16,8 @@ var _toggles: GRTSceneToggles
 var _settings: GRTSettings
 var _prefs: GRTPrefs
 var _camera: Camera3D
+## The Camera FOV slider: it drives the fly camera only.
+var _fov_slider: HSlider
 var _sun: DirectionalLight3D
 ## The sun's rotation at setup time doubles as each slider's reset default.
 var _sun_home_azimuth: float = -32.0
@@ -316,9 +318,10 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	var pause_check: CheckButton = _toggle_row(settings_content, "(P)ause the game",
 		func() -> bool: return bool(_prefs.get_value("pause_game", true)),
 		func(on: bool) -> void: _prefs.set_value("pause_game", on))
-	_tip(pause_check, "Pauses the game while GRT is open.\nOff: the game keeps running, "
-			+ "so you can watch the scopes and zebra stripes in play. GRT's keys, "
-			+ "mouse and fly camera may then conflict with the game's own input.")
+	_tip(pause_check, "Pauses the game while GRT is open, and views it through GRT's fly camera.\n"
+			+ "Off: the game keeps running on its own camera, so you can watch the scopes "
+			+ "and zebra stripes in play. The mouse, Esc and R are the game's then, but "
+			+ "GRT's other keys may conflict with the game's own input.")
 	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
@@ -1827,6 +1830,7 @@ func _build_camera_controls(parent: Container) -> void:
 	if _camera == null:
 		return
 	var fov_slider := HSlider.new()
+	_fov_slider = fov_slider
 	fov_slider.min_value = 30.0
 	fov_slider.max_value = 110.0
 	fov_slider.step = 1.0
@@ -1850,6 +1854,15 @@ func _build_camera_controls(parent: Container) -> void:
 			func(value: float) -> void: _camera.fov = value,
 			func() -> void: _camera.fov = GRTFlyCamera.DEFAULT_FOV)
 		_tip(fov_slider, fov_tip)
+
+
+## The fly camera's rows work only while it is the view: idle while the game
+## runs on its own camera (Pause the game off).
+func set_fly_camera_live(on: bool) -> void:
+	if _fov_slider == null or not is_instance_valid(_fov_slider):
+		return
+	_fov_slider.editable = on
+	(_fov_slider.get_parent() as Control).modulate.a = 1.0 if on else 0.5
 
 
 func _build_light_controls(parent: Container) -> void:

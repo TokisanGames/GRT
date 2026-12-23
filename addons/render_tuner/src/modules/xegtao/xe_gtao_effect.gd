@@ -67,6 +67,15 @@ const GLOBAL_TEXTURE: StringName = &"xe_gtao_texture"
 @export_range(0, 3) var denoise_passes: int = 2
 ## Varies the sample pattern every frame; only useful with TAA.
 @export var temporal_noise: bool = false
+## Blends each frame's occlusion, drawn with new noise, into the frames
+## before it, moved along with the camera: the noise averages out over time
+## instead of across pixels, so the occlusion stays sharp without TAA. Only
+## the occlusion is accumulated. Where the history doesn't fit (uncovered
+## areas, moving objects) it starts over.
+@export var temporal_filter: bool = true
+## How many frames the temporal filter averages: more is smoother and
+## steadier, but slower to follow changes.
+@export_range(2, 32) var temporal_frames: int = 8
 
 ## Render-thread textures of the last view rendered, for debugging.
 var debug_textures: Dictionary = {}
@@ -76,6 +85,7 @@ var _shaders: Dictionary = {}
 var _pipelines: Dictionary = {}
 var _sampler: RID
 var _apply_msaa: GRTAOApplyMSAA
+var _temporal: GRTAOTemporal
 
 # A material binds one texture for every view, so all views and all effects
 # share the one the materials read. Each view writes its result to its
@@ -135,7 +145,7 @@ func _notification(what: int) -> void:
 	# Freeing a shader also frees its pipeline.
 	var rids: Array = _shaders.values()
 	rids.append(_sampler)
-	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa))
+	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa, _temporal))
 
 
 func _initialize_compute() -> void:
@@ -164,6 +174,7 @@ func _initialize_compute() -> void:
 	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampler_state)
 	_apply_msaa = GRTAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
+	_temporal = GRTAOTemporal.new(_rd, load(shader_dir.path_join("../../../../shared/ao_temporal.glsl")))
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
@@ -223,7 +234,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		ndc_to_view_mul.x * pixel_size.x, ndc_to_view_mul.y * pixel_size.y,
 		radius, falloff_range, radius_multiplier, final_value_power,
 		sample_distribution_power, thin_occluder_compensation, depth_mip_sampling_offset,
-		float(preset.x), float(preset.y), Engine.get_frames_drawn() % 64 if temporal_noise else 0,
+		float(preset.x), float(preset.y), Engine.get_frames_drawn() % 64 if temporal_noise or temporal_filter else 0,
 		_fade_range().y, 0.0, 0.0, 0.0,
 	]), size)
 
@@ -235,6 +246,9 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	var fade: Vector2 = _fade_range()
 	var source: RID = ao
 	var target: RID = ao_pong
+	if temporal_filter and _temporal.accumulate(buffers, scene_data, CONTEXT, ao, ao_pong, temporal_frames):
+		source = ao_pong
+		target = ao
 	for i: int in passes:
 		var final_pass: bool = i == passes - 1
 		if final_pass and apply_mode == ApplyMode.MATERIALS:
@@ -342,10 +356,12 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA) -> void:
+static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA, temporal: GRTAOTemporal) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	if apply_msaa != null:
 		apply_msaa.free_resources()
+	if temporal != null:
+		temporal.free_resources()
 	for rid: RID in rids:
 		if rid.is_valid():
 			rd.free_rid(rid)
@@ -456,6 +472,10 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 0.0, "max": 8.0, "step": 0.01, "default": 3.3},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
 		"min": 0, "max": 1, "step": 1, "default": 0},
+	{"key": "temporal_filter", "label": "Temporal Filter", "type": "bool",
+		"min": 0, "max": 1, "step": 1, "default": 1},
+	{"key": "temporal_frames", "label": "Temporal Frames", "type": "int",
+		"min": 2, "max": 32, "step": 1, "default": 8},
 ]
 
 
@@ -478,5 +498,9 @@ func apply_setting(key: String, value: Variant) -> void:
 			denoise_passes = int(value)
 		"temporal_noise":
 			temporal_noise = bool(value)
+		"temporal_filter":
+			temporal_filter = bool(value)
+		"temporal_frames":
+			temporal_frames = int(value)
 		_:
 			set(key, value)

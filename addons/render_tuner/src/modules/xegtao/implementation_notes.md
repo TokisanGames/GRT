@@ -55,10 +55,12 @@ buffer; Compatibility cannot run compositor effects.
 - **AO only.** The ports implement the AO integral and spatial denoise, not
   XeGTAO's optional directional component / bent normals (normal cones).
   Output is a single R8 occlusion value; there is no bent-normal buffer.
-- **No temporal accumulation.** Upstream XeGTAO also relies on external TAA
-  for temporal accumulation; the port provides the spatial denoiser only.
-  The `temporal_noise` setting rerandomizes the sample pattern for TAA; it is
-  not a temporal filter.
+- **Temporal filter (GRT's, on by default).** Upstream XeGTAO relies on
+  external TAA for temporal accumulation. Temporal Filter accumulates only the
+  occlusion, between the main pass and the denoiser, with the shared
+  `GRTAOTemporal` (see the CORTAO notes); it turns on the per-frame noise.
+  The `temporal_noise` setting alone only rerandomizes the sample pattern for
+  TAA.
 - **Depth MIP chain** is used instead of the upstream compute path's full
   resource set, matching the Godot compute port.
 - **Godot integration:** the module is a plain folder under `src/modules/`, not a
@@ -79,7 +81,7 @@ buffer; Compatibility cannot run compositor effects.
   effects.
 - No bent normals: Godot has no compositor hook to feed them into Forward+
   ambient lighting (4.5+ bent normals are a per-material texture).
-- No temporal history buffers for compositor effects; `temporal_noise` only
-  helps TAA integrate the per-frame dither.
+- Compositor effects get no history buffers from Godot; the temporal filter
+  keeps its own in the effect's render-buffer context.
 - `create_texture` takes 9 arguments on 4.3 and 10 on 4.4+; both modules use a
   `callv` wrapper. Do not replace it with a direct call.

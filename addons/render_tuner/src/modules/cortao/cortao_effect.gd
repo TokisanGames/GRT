@@ -78,6 +78,15 @@ var temporal_noise: bool = false
 ## Hilbert R2 is XeGTAO's low-discrepancy noise, which a light filter
 ## removes while keeping detail.
 var sample_noise: int = SampleNoise.WHITE
+## Blends each frame's occlusion, drawn with new noise, into the frames
+## before it, moved along with the camera: the noise averages out over time
+## instead of across pixels, so the occlusion stays sharp without TAA. Only
+## the occlusion is accumulated. Where the history doesn't fit (uncovered
+## areas, moving objects) it starts over.
+var temporal_filter: bool = true
+## How many frames the temporal filter averages: more is smoother and
+## steadier, but slower to follow changes.
+var temporal_frames: int = 8
 
 enum SampleNoise { WHITE, HILBERT_R2 }
 
@@ -94,6 +103,7 @@ var _main_permutation := Vector2i(-1, -1)  # (sample_count, ray_count)
 var _sampler_border: RID  # nearest, clamp-to-border (0u) for the packed data
 var _sampler_clamp: RID  # nearest, clamp-to-edge for the lookup table
 var _apply_msaa: GRTAOApplyMSAA
+var _temporal: GRTAOTemporal
 
 ## Render-thread textures of the last view rendered, for debugging.
 var debug_textures: Dictionary = {}
@@ -130,6 +140,7 @@ func _init() -> void:
 			continue
 		_files[shader_name] = file
 	_files["ao_apply_msaa"] = load(base.path_join("../../../shared/ao_apply_msaa.glsl"))
+	_files["ao_temporal"] = load(base.path_join("../../../shared/ao_temporal.glsl"))
 	for ray_count_option: int in LOOKUP_TABLES:
 		var path: String = base.path_join("tables").path_join(LOOKUP_TABLES[ray_count_option][0])
 		if FileAccess.file_exists(path):
@@ -171,7 +182,7 @@ func _notification(what: int) -> void:
 	rids.append(_sampler_clamp)
 	for rid: RID in _lut_textures.values():
 		rids.append(rid)
-	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa))
+	RenderingServer.call_on_render_thread(_release.bind(rids, _apply_msaa, _temporal))
 
 
 # --- AO demo integration (schema-driven UI support) -------------------------
@@ -213,6 +224,10 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 0, "max": 1, "step": 1, "default": 0},
 	{"key": "sample_noise", "label": "Sample Noise", "type": "enum",
 		"options": ["White", "Hilbert R2"], "default": SampleNoise.WHITE},
+	{"key": "temporal_filter", "label": "Temporal Filter", "type": "bool",
+		"min": 0, "max": 1, "step": 1, "default": 1},
+	{"key": "temporal_frames", "label": "Temporal Frames", "type": "int",
+		"min": 2, "max": 32, "default": 8},
 ]
 
 
@@ -227,7 +242,7 @@ func get_schema() -> Array:
 
 ## Shown under the mode settings in the demo panel.
 func get_hint() -> String:
-	return "Designed for temporal accumulation: enable TAA (Anti-aliasing section) and Temporal Noise for the reference look. Without TAA, raise Filter Passes for a stronger spatial denoise."
+	return "Designed for temporal accumulation: keep Temporal Filter on, which smooths only the occlusion. Without it, raise Filter Passes for a stronger spatial denoise."
 
 
 func apply_setting(key: String, value: Variant) -> void:
@@ -244,6 +259,10 @@ func apply_setting(key: String, value: Variant) -> void:
 			temporal_noise = bool(value)
 		"sample_noise":
 			sample_noise = int(value)
+		"temporal_filter":
+			temporal_filter = bool(value)
+		"temporal_frames":
+			temporal_frames = int(value)
 		_:
 			set(key, value)
 
@@ -281,6 +300,7 @@ func _initialize_compute() -> void:
 	edge.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler_clamp = _rd.sampler_create(edge)
 	_apply_msaa = GRTAOApplyMSAA.new(_rd, _files["ao_apply_msaa"])
+	_temporal = GRTAOTemporal.new(_rd, _files["ao_temporal"])
 
 	# Occluder lookup tables are tiny (9-36 KiB); create one per ray count.
 	for ray_count_option: int in _lut_bytes:
@@ -405,20 +425,24 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		_unproject_params.x, _unproject_params.y, _unproject_params.z, _unproject_params.w,
 		_projection_params.x, _projection_params.y, _projection_params.z, _projection_params.w,
 		_max_apparent_coefficient, _main_mip_bias, 1.0 / max_slope_compensation, backface_threshold,
-		backface_boost, sample_noise, Engine.get_frames_drawn() % 64 if temporal_noise else 0,
+		backface_boost, sample_noise, Engine.get_frames_drawn() % 64 if temporal_noise or temporal_filter else 0,
 		fade.y,  # A float in a uint slot: the shader reads its bits.
 	]), size)
 
-	# Filter pass(es): each pass is a sparse edge-aware bilateral blur; extra
-	# passes widen the effective kernel. Intermediate results ping-pong
-	# between ao/ao_pong; the LAST pass always writes the consumer target
-	# (the shared texture in Materials mode, ao_pong for the apply pass).
-	# Intensity and the fade apply only on the final pass (pow would compound).
-	var consumer: RID = _shared if apply_mode == ApplyMode.MATERIALS else ao_pong
 	var source: RID = ao
-	for p: int in maxi(1, denoise_passes):
-		var final_pass: bool = p == maxi(1, denoise_passes) - 1
-		var dst: RID = consumer if final_pass else (ao_pong if source == ao else ao)
+	if temporal_filter and _temporal.accumulate(buffers, scene_data, CONTEXT, ao, ao_pong, temporal_frames):
+		source = ao_pong
+
+	# Filter pass(es); extra passes widen the effective kernel. Intermediate
+	# results ping-pong between ao/ao_pong; in Materials mode the last pass
+	# writes the shared texture. Intensity and the fade apply only on the
+	# final pass (pow would compound).
+	var passes: int = maxi(1, denoise_passes)
+	for p: int in passes:
+		var final_pass: bool = p == passes - 1
+		var dst: RID = ao_pong if source == ao else ao
+		if final_pass and apply_mode == ApplyMode.MATERIALS:
+			dst = _shared
 		_dispatch("cortao_filter", [
 			_sampled_with(0, _sampler_border, packed_data),
 			_sampled_with(1, _sampler_border, source),
@@ -524,7 +548,7 @@ func _packed_resolution(size: Vector2i) -> int:
 
 
 func _random_seed_value() -> int:
-	if temporal_noise:
+	if temporal_noise or temporal_filter:
 		return (Engine.get_frames_drawn() * 1103515245 + 12345) & 0x7FFFFFFF
 	return 0
 
@@ -622,10 +646,12 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA) -> void:
+static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA, temporal: GRTAOTemporal) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	if apply_msaa != null:
 		apply_msaa.free_resources()
+	if temporal != null:
+		temporal.free_resources()
 	for rid: RID in rids:
 		if rid.is_valid():
 			rd.free_rid(rid)

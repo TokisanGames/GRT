@@ -78,6 +78,7 @@ extras/
 shared/
   white.png                        Default texture for the AO shader globals
   ao_apply_msaa.gd                 GRTAOApplyMSAA: darkens the MSAA color buffer with AO
+  ao_temporal.gd                   GRTAOTemporal: the AO modules' temporal filter
   icons/                           Editor icons copied from Godot (MIT), for the running game
 ```
 

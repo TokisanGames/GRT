@@ -101,11 +101,22 @@ query OPTIONS14, so the failure would surface at pipeline creation.
   `cortao_writeResult()` ignores the bent-normal and tangent-space
   arguments and writes only the occlusion value to `R8_UNORM`. No
   bent-normal tables are shipped.
-- **No temporal filter.** This is upstream behavior, not a missing Godot
-  feature: CORTAO v1.0.3 has a spatial filter and explicitly relies on
-  external TAA/upscalers for temporal accumulation. `temporal_noise` only
-  rerandomizes the dither pattern (`Engine.get_frames_drawn()` feeds the
-  seed); it is useful with TAA, not a replacement for it.
+- **Temporal filter (GRT's, on by default).** Upstream CORTAO v1.0.3 relies
+  on external TAA/upscalers for temporal accumulation, which blurs the whole
+  image. Temporal Filter instead accumulates only the occlusion, between the
+  main pass and the spatial filter, with the shared `GRTAOTemporal`
+  (`shared/ao_temporal.gd`/`.glsl`, also used by XeGTAO). It reprojects by
+  the camera's motion and not by motion vectors: in Materials mode the effect
+  runs before the opaque pass, when this frame's motion vectors don't exist,
+  and vertex-animated foliage (wind) has none. History is dropped where its
+  depth doesn't match and clamped to the local spread of this frame's
+  values. It turns on the per-frame noise, as `temporal_noise` does for TAA.
+  Details: each view keeps two RGBA16F textures (occlusion, linear depth,
+  frames accumulated) and alternates between them. The history is read
+  bilinearly, without the taps more than 5% off the depth expected for this
+  point last frame, clamped to the 3x3 neighbourhood's mean ± 1.5 standard
+  deviations, and blended in with weight 1 - 1/frames, frames capped at
+  Temporal Frames. A view that skipped a frame starts over.
 - **16-bit math off.** The generator hardcodes `CORTAO_16_BIT 0` to keep the
   GLSL simple and avoid DXIL `shaderFloat16`/`storageBuffer16BitAccess`
   validation risk. Upstream reports a performance gain (not a quality gain)
@@ -192,8 +203,8 @@ in the generator and keep it in sync with `CortaoEffect.AO_SCHEMA`.
   effects.
 - No bent normals: Godot has no compositor hook to feed them into Forward+
   ambient lighting (4.5+ bent normals are a per-material texture).
-- No temporal history buffers for compositor effects; `temporal_noise` only
-  helps TAA integrate the per-frame dither.
+- Compositor effects get no history buffers from Godot; the temporal filter
+  keeps its own in the effect's render-buffer context.
 - `create_texture` takes 9 arguments on 4.3 and 10 on 4.4+; both modules use a
   `callv` wrapper. Do not replace it with a direct call.
 - No wave-size or immutable-sampler control in RenderingDevice, so upstream's

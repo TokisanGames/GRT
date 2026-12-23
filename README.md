@@ -50,7 +50,7 @@ All modern NVidia and AMD _desktop_ cards and the newest Intel cards should work
 * Download the plugin and place `addons/render_tuner` in your project.
 * Activate the plugin in Project Settings / Plugins. GRT registers itself as an autoload, and deregisters on deactivation.
 * Run your game or a scene.
-* Press the GRT activation key (Alt+\` by default). This pauses the game, provides a free-fly camera, and opens the GRT overlay.
+* Press the GRT activation key (Alt+\` by default). This pauses the game (unless Pause the game is off in GRT Settings, or with `P`), provides a free-fly camera, and opens the GRT overlay.
 * Change settings as desired, which are automatically saved and loaded at start.
 
 
@@ -79,6 +79,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | `T` / `L` / `K` / `C` | Toggle textures / lighting / sky / color |
 | `Z` | Toggle zebra stripes on clipped areas |
 | `V` | Toggle the video scopes |
+| `P` | Toggle pausing the game while GRT is open |
 | `R` | Reset camera |
 | `1` ... `0` | Load a comparison slot into the compared sections |
 | `Tab` / `SHIFT+TAB` | Rotate through the filled comparison slots |

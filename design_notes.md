@@ -97,7 +97,7 @@ Next, GRT explores the tree to find what it needs. It listens to Godot's `node_a
 - **Applying Saved Settings** - When a scene loads from start up or via change_scene(), GRT discovers the nodes it needs, then applies each section's saved settings from the layer selected for it in that scene: Global, or the scene's own. An `apply_scene()` is provided for custom scene loaders to manually apply scene settings (see the API section).
 
 
-- **Overlay Activation** - GRT uses _input() to capture the activation hotkey. When pressed, it pauses the game, creates a `GRTTuner` node, spawns its own fly camera and the overlay. It doesn't touch the game's camera or any values in the editor scene. Changes are made to `grt_config.ini`, and the runtime nodes, RenderingServer, and Project Settings.
+- **Overlay Activation** - GRT uses _input() to capture the activation hotkey. When pressed, it pauses the game (unless the Pause the game setting is off), creates a `GRTTuner` node, spawns its own fly camera and the overlay. It doesn't touch the game's camera or any values in the editor scene. Changes are made to `grt_config.ini`, and the runtime nodes, RenderingServer, and Project Settings.
 
 
 ## 4. Where Settings Are Saved

@@ -2,7 +2,7 @@
 class_name GRTPrefs
 extends RefCounted
 ## The tuner overlay's own preferences, stored in the ini's [global]
-## settings.grt dict — apply_at_start, persist, overlay_in_export, the
+## settings.grt dict — pause_game, apply_at_start, persist, overlay_in_export, the
 ## overlay hotkey and the video scopes (also used by the editor plugin):
 ## scopes shows or hides them all, scope_<id> turns one on, zebra draws
 ## stripes on the areas at 100%. These are the
@@ -16,6 +16,7 @@ signal prefs_changed(key: String)
 
 ## Canonical defaults; get_value falls back to these when nothing is stored.
 const DEFAULTS: Dictionary = {
+	"pause_game": true,
 	"apply_at_start": true,
 	"persist": true,
 	"overlay_in_export": false,

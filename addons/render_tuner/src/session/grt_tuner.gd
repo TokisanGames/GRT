@@ -5,7 +5,8 @@ extends Node
 ## installs the plugin and the autoload, and GRT consumes nothing until the
 ## session opens.
 ##
-## Opening: pauses the tree, captures the mouse, spawns a GRTFlyCamera that
+## Opening: pauses the tree (unless the "Pause the game" preference is
+## off), captures the mouse, spawns a GRTFlyCamera that
 ## copies the currently active camera's transform and FOV, and builds the
 ## settings panel, HUD and root-level input shim in a CanvasLayer raised above
 ## the game's UI. Closing (X button or the hotkey again) frees all of that,
@@ -133,7 +134,14 @@ func _ready() -> void:
 
 	# The session opens in mouse-free mode so the operator can use the panel
 	# right away; clicking the game view recaptures it for flying.
-	get_tree().paused = true
+	if pauses_game():
+		get_tree().paused = true
+
+
+## True while the "Pause the game" preference is on (the default). Off, the
+## game keeps running under the overlay and keeps its own pause state.
+func pauses_game() -> bool:
+	return bool(autoload.prefs.get_value("pause_game", true))
 
 
 ## Keeps the tuner in control of the view and of the pause state. Host code
@@ -142,7 +150,7 @@ func _ready() -> void:
 ## renders and the panel/effects drive a camera that is not on screen.
 func _process(delta: float) -> void:
 	_time_slot(delta)
-	if not get_tree().paused:
+	if pauses_game() and not get_tree().paused:
 		get_tree().paused = true
 	# A host UI may make the mouse visible on motion; keep it captured while
 	# the user has not explicitly released it for panel interaction.
@@ -245,7 +253,7 @@ func _refresh_scene_refs() -> bool:
 func _reconcile() -> void:
 	_refresh_scene_refs()
 	_refresh_ui_layer()
-	if not get_tree().paused:
+	if pauses_game() and not get_tree().paused:
 		get_tree().paused = true
 	if camera != null and is_instance_valid(camera):
 		camera.make_current()
@@ -310,6 +318,9 @@ func _build_ui() -> void:
 		if key == "scopes" or key == "zebra" or key.begins_with("scope_"):
 			_apply_scope_prefs()
 			set_view(view)
+		elif key == "pause_game":
+			# Off: back to the game's own pause state from before the session.
+			get_tree().paused = true if pauses_game() else _was_paused
 	)
 	set_view(View.PANEL)
 	_message = GRTPanel.named(Label.new(), "Message")
@@ -551,6 +562,8 @@ func handle_key(event: InputEvent) -> bool:
 	match event.physical_keycode:
 		KEY_F11:
 			_toggle_fullscreen()
+		KEY_P:
+			autoload.prefs.set_value("pause_game", not pauses_game())
 		KEY_F12, KEY_X:  # X: the same, within reach of the fly keys.
 			set_view(next_view())
 		KEY_ESCAPE:

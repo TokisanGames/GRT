@@ -298,6 +298,12 @@ func setup_tuner(tuner: GRTTuner) -> void:
 
 	# The session options open the GRT Settings group, above Scene and Scopes.
 	var settings_content: VBoxContainer = _grt_options
+	var pause_check: CheckButton = _toggle_row(settings_content, "(P)ause the game",
+		func() -> bool: return bool(_prefs.get_value("pause_game", true)),
+		func(on: bool) -> void: _prefs.set_value("pause_game", on))
+	pause_check.tooltip_text = "Pauses the game while GRT is open.\nOff: the game keeps running, " \
+			+ "so you can watch the scopes and zebra stripes in play. GRT's keys, " \
+			+ "mouse and fly camera may then conflict with the game's own input."
 	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
@@ -344,12 +350,14 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
 			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false)))
+		elif key == "pause_game":  # The P key.
+			pause_check.set_pressed_no_signal(bool(_prefs.get_value("pause_game", true)))
 		elif key == "scopes":  # The V key.
 			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", true))))
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
-	keys.text = ("(%s) close · (F12 or X) panel / HUD / hidden · (V)ideo scopes · (R)eset pose · "
+	keys.text = ("(%s) close · (F12 or X) panel / HUD / hidden · (V)ideo scopes · (P)ause · (R)eset pose · "
 			+ "(1-0) compare slot · (Tab/Shift+Tab) next/previous slot · "
 			+ "Ctrl+S save · Ctrl+Z undo · "
 			+ "Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()

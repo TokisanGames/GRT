@@ -19,9 +19,6 @@ extends Node
 ## restyle them. Hotkeys are raw physical keycodes — the host InputMap is
 ## neither used nor modified, and quitting the game stays the host's job.
 
-## Where the panel writes: all scenes (global) or overrides for this scene.
-enum Scope { GLOBAL, THIS_SCENE }
-
 ## Never put the tuner UI below this canvas layer. It is raised above the
 ## highest existing game CanvasLayer so the panel always gets input first.
 const UI_LAYER_MIN: int = 64
@@ -29,17 +26,15 @@ const UI_LAYER_MIN: int = 64
 ## The GRT autoload that owns this session. Set before the node enters the
 ## tree; provides the shared providers and the ini store.
 var autoload: GRTAutoload
-## When false, panel changes stay session-only (testing): nothing is written
-## to grt_config.ini. Seeded from the overlay's persist preference at open;
-## tools may also set it directly without touching the stored preference.
+## Autosave: when false, changes are kept in memory until Save (Ctrl+S)
+## writes them to grt_config.ini. Seeded from the overlay's persist
+## preference at open; tools may also set it directly without touching the
+## stored preference.
 var persist: bool = true
 ## When true, the next pressed key is captured as the new overlay hotkey
 ## (Esc cancels). Driven by the panel's hotkey button, forwarded by the
 ## input shim.
 var hotkey_capture: bool = false
-
-## Where the panel writes: all scenes (global) or overrides for this scene.
-var scope: int = Scope.GLOBAL
 
 var effects: GRTEffects
 var toggles: GRTSceneToggles
@@ -77,8 +72,13 @@ var _closing: bool = false
 ## True while Clear All runs: its resets and re-applies must not be saved
 ## back into the section that was just cleared.
 var _clearing: bool = false
-## The selected profile (its number key), or -1.
-var active_profile: int = -1
+## Comparison slot -> the GPU frame time (ms) measured while it was on screen,
+## for this session only.
+var slot_gpu: Dictionary = {}
+## The slot being timed, and since when it has been on screen unchanged.
+var _timed_slot: int = -1
+var _timed_since: float = 0.0
+var _timing_check: float = 0.0
 ## The lower-third message line (show_message()).
 var _message: Label
 var _message_tween: Tween
@@ -140,7 +140,8 @@ func _ready() -> void:
 ## can undo both while the session is open: a game may spawn its own camera
 ## and unpause the tree once loading finishes. Without this, the game's camera
 ## renders and the panel/effects drive a camera that is not on screen.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_time_slot(delta)
 	if not get_tree().paused:
 		get_tree().paused = true
 	# A host UI may make the mouse visible on motion; keep it captured while
@@ -539,6 +540,10 @@ func _wire_camera() -> void:
 func handle_key(event: InputEvent) -> bool:
 	if not (event is InputEventKey) or not event.pressed:
 		return false
+	if event.physical_keycode == KEY_S and (event.ctrl_pressed or event.meta_pressed):
+		if not event.echo:
+			save_now()
+		return true
 	# Undo / redo repeat while held; nothing else does.
 	if event.physical_keycode == KEY_Z and (event.ctrl_pressed or event.meta_pressed):
 		if event.shift_pressed:
@@ -571,23 +576,18 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_Z:
 			autoload.prefs.set_value("zebra", not bool(autoload.prefs.get_value("zebra", false)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-			var slot: int = event.physical_keycode - KEY_0
-			if event.ctrl_pressed or event.meta_pressed:
-				save_profile(slot)
-			else:
-				apply_profile(slot)
+			load_slot(event.physical_keycode - KEY_0)
 		KEY_TAB:
-			var slots: Array[int] = autoload.profile_slots()
+			var slots: Array[int] = autoload.layers.used_slots()
 			if not slots.is_empty():
-				# Tab: next saved profile, Shift+Tab: previous.
-				var index: int = slots.find(active_profile)
+				# Tab: next slot with values, Shift+Tab: previous.
+				var index: int = slots.find(autoload.layers.active_slot())
 				var next: int
 				if index < 0:
 					next = slots[-1] if event.shift_pressed else slots[0]
 				else:
 					next = slots[posmod(index + (-1 if event.shift_pressed else 1), slots.size())]
-				if next != active_profile:  # Tab never deselects.
-					apply_profile(next)
+				load_slot(next)
 		_:
 			return false  # Not ours: let the (paused) game's autoloads see it.
 	return true
@@ -665,7 +665,6 @@ func _toggle_fullscreen() -> void:
 func _on_value_changed(section: String, key: String, old: Variant, new: Variant) -> void:
 	if _applying_history or _clearing or old == null or old == new:
 		return
-	_leave_profile_if_unsaved()
 	history.record({"kind": "setting", "section": section, "key": key,
 		"old": old, "new": new})
 
@@ -676,57 +675,106 @@ func _on_selection_changed(family: String) -> void:
 	_effect_selection = now
 	if _applying_history or _clearing or old == null or old == now.get(family):
 		return
-	_leave_profile_if_unsaved()
 	history.record({"kind": "effect", "family": family, "old": old, "new": now[family]})
 
 
 func _on_feature_state_changed() -> void:
-	_leave_profile_if_unsaved()
 	_queue_save()
 
 
-## A change the selected profile won't get (Profile Autosave is off) means the
-## settings no longer match it, so it is deselected.
-func _leave_profile_if_unsaved() -> void:
-	if active_profile >= 0 and not profile_autosave():
-		_set_active_profile(-1)
+# --- Layers and comparison --------------------------------------------------
 
 
-## Copies everything as it is now into profile `slot` and selects it
-## (Ctrl+number, Ctrl+click).
-func save_profile(slot: int) -> void:
-	autoload.save_profile(slot)
-	_set_active_profile(slot)
-	show_message("Saved to profile %d" % slot)
-
-
-## Switches to profile `slot` (number key, click). An empty slot becomes a new
-## profile holding the game's own settings. Like Clear All, this starts a
-## fresh undo history. The selected profile deselects instead, leaving the
-## settings as they are.
-func apply_profile(slot: int) -> void:
-	if slot == active_profile:
-		_set_active_profile(-1)
+## Loads comparison slot `slot` into every compared section, each into its
+## selected layer (a number key, Tab, a click on a filled slot).
+func load_slot(slot: int) -> void:
+	if autoload.layers.compared().is_empty():
+		show_message("Nothing to compare")
 		return
-	if not autoload.apply_profile(slot):
-		autoload.new_profile(slot)
-	history.clear()
-	_effect_selection = effects.serialize()
-	_set_active_profile(slot)
-	if panel != null:
-		panel.refresh_values()
+	_clearing = true
+	var loaded: bool = autoload.layers.load_slot(slot)
+	_clearing = false
+	if not loaded:
+		show_message("Slot %d is empty" % slot)
+		return
+	show_message("Compare %d" % slot)
+	_after_layers_changed()
+
+
+## Saves every compared section's current values into `slot` (a click on an
+## empty slot, Ctrl+click on a filled one).
+func save_slot(slot: int) -> void:
+	if autoload.layers.compared().is_empty():
+		return
+	autoload.layers.save_slot(slot)
+	slot_gpu.erase(slot)
+	show_message("Saved compare %d" % slot)
+	_after_layers_changed()
+
+
+## Empties comparison slot `slot` (Alt+click).
+func erase_slot(slot: int) -> void:
+	if not autoload.layers.has_slot(slot):
+		return
+	autoload.layers.erase_slot(slot)
+	slot_gpu.erase(slot)
+	show_message("Erased compare %d" % slot)
 	_queue_save()
-
-
-## True when changes are also written to the selected profile.
-func profile_autosave() -> bool:
-	return bool(autoload.prefs.get_value("profile_autosave", true))
-
-
-func _set_active_profile(slot: int) -> void:
-	active_profile = slot
 	if panel != null:
-		panel.refresh_profiles()
+		panel.refresh_layers()
+
+
+## Adds `section` to the comparison or takes it out.
+func set_compared(section: String, on: bool) -> void:
+	autoload.layers.set_compared(section, on)
+	if autoload.layers.compared().is_empty():
+		slot_gpu.clear()
+	else:
+		for slot: int in slot_gpu.keys():
+			slot_gpu.erase(slot)  # Measured without this section's values.
+	if panel != null:
+		panel.refresh_compare()
+	_after_layers_changed()
+
+
+## Times the slot on screen: after a second unchanged, its GPU frame time
+## is recorded (and kept current while it stays).
+func _time_slot(delta: float) -> void:
+	_timing_check += delta
+	if _timing_check < 0.25 or hud == null or autoload.layers == null:
+		return
+	_timed_since += _timing_check
+	_timing_check = 0.0
+	var slot: int = autoload.layers.selected_slot() \
+			if not autoload.layers.compared().is_empty() else -1
+	if slot != _timed_slot:
+		_timed_slot = slot
+		_timed_since = 0.0
+		return
+	var ms: float = hud.gpu_ms()
+	if slot < 0 or _timed_since < 1.0 or ms < 0.0:
+		return
+	var old: float = float(slot_gpu.get(slot, -1.0))
+	slot_gpu[slot] = ms
+	if panel != null and absf(old - ms) >= 0.01:
+		panel.refresh_slot_times()
+
+
+## Shows and edits `section` from its Global or Scene layer.
+func select_layer(section: String, which: String) -> void:
+	_clearing = true
+	autoload.layers.select_layer(section, which)
+	_clearing = false
+	_after_layers_changed()
+
+
+## Clears `section`'s selected layer (its "!").
+func clear_layer(section: String) -> void:
+	_clearing = true
+	autoload.layers.clear_layer(section)
+	_clearing = false
+	_after_layers_changed()
+
 
 
 ## Shows `text` for a moment in the lower third of the screen.
@@ -782,61 +830,68 @@ func _save() -> void:
 	if effects == null or toggles == null or autoload.settings == null \
 			or autoload.store == null:
 		return
+	autoload.layers.capture()
 	if persist:
-		autoload.save_state(scope_section())
-	if active_profile >= 0 and profile_autosave():
-		autoload.save_profile(active_profile)
+		autoload.layers.flush()
+	if panel != null:
+		panel.refresh_layers()
 
 
-## The config section the save scope writes to: [global] or this scene's.
-func scope_section() -> String:
-	if scope == Scope.THIS_SCENE:
-		return autoload.scene_section()
-	return GRTConfigStore.GLOBAL_SECTION
+## Writes every unsaved change to grt_config.ini (Save, Ctrl+S).
+func save_now() -> void:
+	autoload.layers.capture()
+	var unsaved: bool = autoload.layers.has_unsaved()
+	autoload.layers.flush()
+	show_message("Saved" if unsaved else "Nothing to save")
+	if panel != null:
+		panel.refresh_layers()
 
 
 ## This scene's id for display: the scene file's name, or the id given to
 ## apply_scene().
 func scene_label() -> String:
-	var section: String = autoload.scene_section()
+	var section: String = autoload.layers.scene_id
 	return section.get_file() if section.begins_with("res://") else section
 
 
 ## True when this scene has its own config section (a scene with no file and
 ## no apply_scene() id saves into [global]).
 func has_scene_section() -> bool:
-	return autoload.scene_section() != GRTConfigStore.GLOBAL_SECTION
+	return autoload.layers.scene_id != GRTConfigStore.GLOBAL_SECTION
 
 
-## Clear: erases one config section ([global] or this scene's) and puts the
-## game back to its own state plus whatever is still saved. With autosave
-## off, only the live state is reset. Not undoable: starts a fresh history.
-func clear_section(section: String) -> void:
-	if _save_queued:
-		_save()
+## Top-level clears (the "!" dialog): this scene's Scene layers, the
+## Global layer, or the comparison. The game then runs with what is left. Not
+## undoable: starts a fresh history.
+func clear_scene() -> void:
 	_clearing = true
-	autoload.clear_saved(section, persist)
+	autoload.clear_scene()
 	_clearing = false
-	_after_clear()
+	_after_layers_changed()
 
 
-## Clear: erases profile `slot`; when it was selected, the game goes back to
-## what is saved for this scene.
-func clear_profile(slot: int) -> void:
-	if _save_queued:
-		_save()
+func clear_global() -> void:
 	_clearing = true
-	autoload.clear_profile(slot)
-	if slot == active_profile:
-		autoload.reload_saved()
+	autoload.clear_global()
 	_clearing = false
-	_after_clear()
+	_after_layers_changed()
 
 
-func _after_clear() -> void:
+func clear_compare() -> void:
+	autoload.layers.clear_compare()
+	slot_gpu.clear()
+	if panel != null:
+		panel.refresh_compare()
+	_after_layers_changed()
+
+
+## After values changed in bulk (a layer switch, a slot, a clear): a
+## fresh undo history, the panel re-read, and the change saved like any other.
+func _after_layers_changed() -> void:
 	history.clear()
 	_effect_selection = effects.serialize()
-	# The live state no longer matches a profile.
-	_set_active_profile(-1)
 	if panel != null:
 		panel.refresh_values()
+	_queue_save()
+	if panel != null:
+		panel.refresh_layers()

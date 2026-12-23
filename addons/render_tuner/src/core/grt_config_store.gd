@@ -30,6 +30,8 @@ const SETTINGS_KEY: String = "settings"
 var _config := ConfigFile.new()
 var _path: String = ""
 var _dirty: bool = false
+## Counts reload()s, so copies of the stored data know when they are stale.
+var generation: int = 0
 
 
 func _init() -> void:
@@ -79,25 +81,32 @@ func load_settings(scope: String) -> Dictionary:
 	return (value as Dictionary).duplicate(true) if value is Dictionary else {}
 
 
-## Replaces the settings dict stored for `scope`. The autoload composes the
-## full dict (provider sections + effects + scene + grt) before calling.
+## Replaces the settings dict stored for `scope` and writes the file.
 func save_settings(scope: String, settings: Dictionary) -> void:
-	set_value(scope, SETTINGS_KEY, settings)
+	set_settings(scope, settings)
 	save()
 
 
-## Removes a whole section (a scene's saved tuning) and writes the file.
-func erase_section(section: String) -> void:
+## Replaces the settings dict stored for `scope`; save() writes it.
+func set_settings(scope: String, settings: Dictionary) -> void:
+	set_value(scope, SETTINGS_KEY, settings)
+
+
+## Removes a whole section (a scene's saved tuning), and with `write` writes
+## the file.
+func erase_section(section: String, write: bool = true) -> void:
 	if not _config.has_section(section):
 		return
 	_config.erase_section(section)
 	_dirty = true
-	save()
+	if write:
+		save()
 
 
 func reload() -> void:
 	_config = ConfigFile.new()
 	_dirty = false
+	generation += 1
 	if not is_exported():
 		# Dev project: the res:// file is the single source of truth.
 		_merge_into(_config, _path)

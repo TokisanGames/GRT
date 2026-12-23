@@ -46,6 +46,7 @@ src/
       grt_engine_settings.gd       GRTEngineSettings: FPS cap and vsync
       grt_project_settings.gd      GRTProjectSettings: rendering project settings
       grt_integration_provider.gd  GRTIntegrationProvider: settings of another plugin's node
+      grt_layers.gd                GRTLayers: each section's Global / Scene layers, and the comparison slots
       grt_routes.gd                GRTRoutes: which section shows each setting, and the blocklist
       grt_docs.gd                  GRTDocs: tooltip text from the editor's cached class reference
       grt_layout.gd                GRTLayout: section order, and a project's own hidden/renamed rows
@@ -92,7 +93,7 @@ Next, GRT explores the tree to find what it needs. It listens to Godot's `node_a
 `retarget()` figures out how the game renders, e.g. the viewport (the root window, or a SubViewport if the game renders into one), the current camera, and the environment and lights that camera uses.
 
 
-- **Applying Saved Settings** - When a scene loads from start up or via change_scene(), GRT discovers the nodes it needs, then applies any saved non-default settings for the global scope, then those for that scene. An `apply_scene()` is provided for custom scene loaders to manually apply scene settings (see the API section).
+- **Applying Saved Settings** - When a scene loads from start up or via change_scene(), GRT discovers the nodes it needs, then applies each section's saved settings from the layer selected for it in that scene: Global, or the scene's own. An `apply_scene()` is provided for custom scene loaders to manually apply scene settings (see the API section).
 
 
 - **Overlay Activation** - GRT uses _input() to capture the activation hotkey. When pressed, it pauses the game, creates a `GRTTuner` node, spawns its own fly camera and the overlay. It doesn't touch the game's camera or any values in the editor scene. Changes are made to `grt_config.ini`, and the runtime nodes, RenderingServer, and Project Settings.
@@ -105,9 +106,13 @@ Settings generally go in one file, `grt_config.ini`, with some specific settings
 - When run from the editor it uses: `res://grt_config.ini`, so changes can be committed in git with the project.
 - On exported games, it reads `res://grt_config.ini` for defaults, then uses: `user://grt_config.ini` for the local configuration.
 
-The file has a `[global]` section and one section per scene, named by the scene's path, or by an id passed to `apply_scene()`. Only changed values are saved, not everything. Profiles 1 ... 0 go in `[custom1]` ... `[custom0]`.
+Each panel section has a Global layer, shared by every scene, and a Scene layer per scene. The section shows and edits the one selected for it in that scene: a scene's values don't override Global unless Scene is selected. Selecting Scene the first time copies Global. A section's "!" clears its selected layer.
 
-Saves are grouped into one write per frame. The "!" button in the panel clears the selected profile, this scene's section or `[global]`, and returns those settings to the game's starting value.
+Compare moves a section to the top of the panel and shows slots 1 ... 0 in the title bar. A slot holds the values of every compared section; the first compared section's values go into slot 1, and a section added later gets its values in every filled slot. Loading a slot (its button or number key) writes into each section's selected layer, so the layers always hold what is on screen. Removing a section removes it from every slot; removing the last one clears them. Each slot shows the GPU frame time measured while it was on screen, for this session only.
+
+The file has a `[global]` section and one section per scene, named by the scene's path, or by an id passed to `apply_scene()`; a scene's section also records which sections select Scene. The comparison and its slots are saved in `[global]`. Only changed values are saved, not everything.
+
+With Autosave on, changes are written once per frame. With it off they wait for Save (Ctrl+S). The "!" in the title bar clears this scene's layers, Global, or the comparison.
 
 
 ## 5. How Settings Are Found

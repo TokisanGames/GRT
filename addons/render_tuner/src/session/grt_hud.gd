@@ -91,6 +91,11 @@ func _poll_gpu() -> void:
 		_last_gpu_ns = newest
 
 
+## The smoothed GPU frame time in ms, or -1 where it can't be measured.
+func gpu_ms() -> float:
+	return _gpu_ms
+
+
 func _update_text() -> void:
 	var lines: Array[String] = ["FPS: %d" % roundi(_fps)]
 	if _gpu_ms >= 0.0:

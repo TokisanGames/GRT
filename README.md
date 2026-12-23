@@ -79,9 +79,9 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | `T` / `L` / `K` / `C` | Toggle textures / lighting / sky / color |
 | `Z` | Toggle zebra stripes on clipped areas |
 | `R` | Reset camera |
-| `1` ... `0` | Select and apply the saved custom profile |
-| `Tab` / `SHIFT+TAB` | Cycle through the saved custom profiles |
-| `CTRL + 1` ... `0` | Save all settings into a custom profile |
+| `1` ... `0` | Load a comparison slot into the compared sections |
+| `Tab` / `SHIFT+TAB` | Rotate through the filled comparison slots |
+| `CTRL+S` | Save changes (when Autosave is off) |
 | `CTRL+Z` | Undo setting changes |
 | `CTRL+SHIFT+Z` | Redo setting changes |
 

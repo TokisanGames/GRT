@@ -42,6 +42,9 @@ var toggles: GRTSceneToggles
 ## hotkey). Stored in the ini's [global] settings.grt dict.
 var prefs: GRTPrefs
 var store: GRTConfigStore
+## The Global / Scene layers per panel section and the comparison slots: what
+## is applied at scene start and where the overlay's changes go.
+var layers: GRTLayers
 ## The active tuner session, created by open_tuner() and freed by
 ## close_tuner(). Null while the game runs untouched.
 var tuner: GRTTuner
@@ -57,8 +60,9 @@ var _scene_id: String = ""
 var _applied_frame: int = -1
 var _reapply_scheduled: bool = false
 var _seeded: bool = false
-## Profiles are saved in ini sections "custom1" ... "custom9", "custom0".
-const PROFILE_PREFIX: String = "custom"
+## The scene section the last restore was for: a different one starts from
+## the game's own state, so the last scene's values don't carry over.
+var _restored_scene: String = ""
 ## The scene toggles' own state: everything shown.
 const SCENE_DEFAULTS: Dictionary = {"textures_off": false, "lighting_off": false, "sky_off": false}
 ## Optional integration specs for other plugins; see _discover_integrations().
@@ -76,6 +80,7 @@ func _ready() -> void:
 	index = GRTNodeIndex.new()
 	scene = GRTScene.new(index)
 	settings = GRTSettings.new()
+	layers = GRTLayers.new(store, settings)
 	# Integrations shipped in src/integrations/ (optional, deletable); each
 	# registers only when the project has the plugin's class. Registered
 	# before the seed so the seed indexes their nodes.
@@ -311,6 +316,7 @@ func ensure_effects(env: Environment, camera: Camera3D) -> GRTEffects:
 		effects.name = "GRTEffects"
 		effects.settings = settings
 		add_child(effects, true)
+		layers.effects = effects
 	effects.configure(env, camera)
 	return effects
 
@@ -324,157 +330,44 @@ func ensure_toggles(env: Environment, lights: Array,
 		toggles = GRTSceneToggles.new()
 		toggles.name = "GRTSceneToggles"
 		add_child(toggles, true)
+		layers.toggles = toggles
 	toggles.configure(env, lights, level_root)
 	return toggles
 
 
-## Composes the full state of every provider into one scope section and
-## writes it: provider deltas from the settings facade, the per-family effect
-## selection, the scene toggles, and — global scope only — the display-layout
-## preferences (section priorities, sub-scope selections) and the overlay's
-## own preferences preserved from the stored ini.
-func save_state(scope: String) -> void:
-	if store == null or settings == null or effects == null or toggles == null:
+## Clears this scene's Scene layer in every section, then applies what is
+## left (Global). Written by the caller's next flush.
+func clear_scene() -> void:
+	if layers == null:
 		return
-	var data: Dictionary = settings.serialize()
-	data["effects"] = effects.serialize(true)
-	data["scene"] = toggles.serialize()
-	var stored: Dictionary = store.load_settings(scope)
-	if stored.has("grt"):
-		data["grt"] = stored["grt"]
-	# Keep what GRT cannot see right now: a deleted module's or integration's
-	# settings, and those of nodes this scene does not have (VoxelGI, probes).
-	# Only Clear All removes them.
-	for source: String in stored:
-		if data.has(source) or source in ["effects", "scene", "grt", "ui"]:
-			continue
-		var provider: GRTSettingsProvider = settings.catalog.get_provider(source)
-		if provider == null or not provider.is_available() or not provider.has_target():
-			data[source] = stored[source]
-	if scope == GRTConfigStore.GLOBAL_SECTION:
-		data["ui"] = settings.ui_meta()
-	store.save_settings(scope, data)
+	layers.clear_scene()
+	reload_saved()
 
 
-## Clears the saved tuning in config section `scope` ([global] or a scene's
-## section): the stored settings are erased (with `write`; the overlay's own
-## preferences and the global layout stay), every setting, effect selection
-## and scene toggle goes back to the game's starting state, and whatever is
-## still saved for this scene is applied again (the [global] settings after a
-## scene's were cleared, the scene's after [global] was).
-func clear_saved(scope: String, write: bool = true) -> void:
-	if settings == null or effects == null or toggles == null:
+## Clears the Global layer in every section, then applies what is left (the
+## sections this scene keeps in its Scene layer).
+func clear_global() -> void:
+	if layers == null:
 		return
-	if write and store != null:
-		var stored: Dictionary = store.load_settings(scope)
-		var kept: Dictionary = {}
-		for key: String in ["grt", "ui"]:
-			if stored.has(key):
-				kept[key] = stored[key]
-		if kept.is_empty():
-			store.erase_section(scope)
-		else:
-			store.save_settings(scope, kept)
-	_reset_to_game()
-	_apply_for_scene(get_tree().current_scene, true)
+	layers.clear_global()
+	reload_saved()
 
 
 ## Puts every setting, effect selection and scene toggle back to the game's
 ## own state (nothing is written).
 func _reset_to_game() -> void:
 	settings.clear_all()
-	effects.restore(_game_selection())
+	effects.restore(layers.game_selection())
 	toggles.restore(SCENE_DEFAULTS)
 
 
-## The game's own effect selection: whichever built-in member its environment
-## had enabled when GRT first saw it.
-func _game_selection() -> Dictionary:
-	var selection: Dictionary = {}
-	for family: String in effects.families():
-		var flags: Dictionary = GRTEffects.ENABLE_FLAGS.get(family, {})
-		var selected: String = "disabled"
-		for member: String in flags:
-			if bool(settings.get_baseline("environment", flags[member])):
-				selected = member
-				break
-		selection[family] = selected
-	return selection
-
-
-# --- Profiles ---------------------------------------------------------------
-
-
-## The ini section of profile `slot` (the number key: 1-9, 0).
-static func profile_section(slot: int) -> String:
-	return PROFILE_PREFIX + str(slot)
-
-
-## Saves the complete current state (every change from the game's own values,
-## the effect selections, the scene toggles) as profile `slot`, written now.
-func save_profile(slot: int) -> void:
-	if store == null or settings == null:
-		return
-	var data: Dictionary = settings.serialize()
-	data["effects"] = effects.serialize(true)
-	data["scene"] = toggles.serialize()
-	store.save_settings(profile_section(slot), data)
-
-
-## Makes profile `slot` a new profile holding the game's own state (every
-## setting back to its starting value) and switches to it.
-func new_profile(slot: int) -> void:
-	if store == null or settings == null:
-		return
-	_reset_to_game()
-	save_profile(slot)
-
-
-## Erases profile `slot`.
-func clear_profile(slot: int) -> void:
-	if store != null:
-		store.erase_section(profile_section(slot))
-
-
-## Puts the game back to its own state, then applies what is saved for this
-## scene ([global], then the scene's section), as at scene start.
+## Puts the game back to its own state, then applies each section's selected
+## layer, as at scene start.
 func reload_saved() -> void:
-	if settings == null:
+	if settings == null or effects == null:
 		return
 	_reset_to_game()
-	_apply_for_scene(get_tree().current_scene, true)
-
-
-## Applies profile `slot`: everything goes back to the game's own state first,
-## so a setting the profile does not change is not carried over from the last
-## one. Returns false when the slot is empty. Nothing is written; the caller
-## saves the new state like any other change.
-func apply_profile(slot: int) -> bool:
-	if store == null or settings == null:
-		return false
-	var data: Dictionary = store.load_settings(profile_section(slot))
-	if data.is_empty():
-		return false
-	_reset_to_game()
-	var selection: Dictionary = _game_selection()
-	selection.merge(data.get("effects", {}), true)
-	var scene_state: Dictionary = SCENE_DEFAULTS.duplicate()
-	scene_state.merge(data.get("scene", {}), true)
-	toggles.restore(scene_state)
-	effects.restore(selection)
-	settings.restore(data)
-	return true
-
-
-## The saved profile slots, in key order (1-9, then 0).
-func profile_slots() -> Array[int]:
-	var out: Array[int] = []
-	if store == null:
-		return out
-	for slot: int in [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]:
-		if not store.load_settings(profile_section(slot)).is_empty():
-			out.append(slot)
-	return out
+	_restore_layers()
 
 
 ## Public API for games with their own level loader (levels added under a
@@ -664,28 +557,32 @@ func _apply_for_scene(current: Node = null, allow_restore: bool = true) -> void:
 	var restore_on: bool = allow_restore and bool(prefs.get_value("apply_at_start", true))
 	GRTLog.debug("apply: scene=%s session=%s restore=%s" % [current,
 			tuner != null, restore_on])
+	# The layers follow the scene, except under an open session: its changes
+	# keep going where they went.
+	if tuner == null:
+		layers.scene_id = scene_section(current)
 	if not restore_on:
 		return
-	var section: String = scene_section(current)
-	# Global first, then the scene's section overrides per key.
-	var scopes: Array[String] = [GRTConfigStore.GLOBAL_SECTION]
-	if section != GRTConfigStore.GLOBAL_SECTION:
-		scopes.append(section)
-	for scope: String in scopes:
-		var data: Dictionary = store.load_settings(scope)
-		if data.is_empty():
-			continue
-		# Display-layout preferences (section order, sub-scope selections)
-		# are global panel state: apply them from the global pass only.
-		if scope == GRTConfigStore.GLOBAL_SECTION and data.has("ui"):
-			settings.apply_ui_meta(data["ui"])
-		# Scene toggles first: the effects' state_restored signal (the UI
-		# refresh hook) then fires with every provider already restored.
-		toggles.restore(data.get("scene", {}))
-		effects.restore(data.get("effects", {}))
-		settings.restore(data)
-		GRTLog.debug("apply: restored settings from [%s] (selection=%s)"
-				% [scope, effects.serialize()])
+	if layers.scene_id != _restored_scene and not _restored_scene.is_empty():
+		_reset_to_game()
+	_restored_scene = layers.scene_id
+	_restore_layers()
+
+
+## Applies the saved panel layout, the scene toggles and each section's
+## selected layer (Global, or this scene's Scene).
+func _restore_layers() -> void:
+	var ui: Dictionary = layers.saved_ui()
+	if not ui.is_empty():
+		settings.apply_ui_meta(ui)
+	# Scene toggles first: the effects' state_restored signal (the UI refresh
+	# hook) then fires with every provider already restored.
+	toggles.restore(layers.saved_toggles())
+	var data: Dictionary = layers.compose()
+	effects.restore(data.get("effects", {}))
+	settings.restore(data)
+	GRTLog.debug("apply: restored [%s] layers (selection=%s)"
+			% [layers.scene_id, effects.serialize()])
 
 
 func _notification(what: int) -> void:

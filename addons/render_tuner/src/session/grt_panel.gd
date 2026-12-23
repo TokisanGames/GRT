@@ -41,13 +41,33 @@ var _title_label: RichTextLabel
 var _close_button: Button
 ## Holds the HUD (GRTHud.dock()) under the title, outside the scroll view.
 var monitor_slot: HBoxContainer
-## Under the monitors: the save scope and the profiles.
+## Under the monitors: Autosave, Save and the scene the Scene layers are for.
 var _session_bar: HBoxContainer
-## Profile number key -> its button in the session bar.
-var _profile_buttons: Dictionary = {}
-var _clear_profile_button: Button
+var _autosave_check: CheckButton
+var _save_button: Button
+var _scene_label: Label
+var _clear_compare_button: Button
 var _clear_scene_button: Button
 var _clear_global_button: Button
+## Section id -> {"layers": {"global": Button, "scene": Button},
+## "slots": {slot: Button}, "clear": Button}: the header controls.
+var _layer_controls: Dictionary = {}
+## The comparison's slot strip under the session bar (shown while sections
+## are compared): slot -> {"button": Button, "time": Label}.
+var _compare_bar: PanelContainer
+var _compare_slots: Dictionary = {}
+## The compared sections, moved here at the top of the list.
+var _compare_box: VBoxContainer
+## Section id -> {"section": its VBox, "sep": the line above it}, in panel order.
+var _section_nodes: Dictionary = {}
+## Asks before a section's "!" clears its selected layer.
+## A section's reset dialog: Clear Scene with Scene selected; Clear GRT or
+## Set to Defaults with Global.
+var _clear_layer_dialog: ConfirmationDialog
+var _clear_layer_scene: Button
+var _clear_layer_global: Button
+var _clear_layer_defaults: Button
+var _clear_layer_section: String = ""
 ## "!" Clear All GRT Settings button and its confirmation.
 var _clear_all_button: Button
 var _clear_all_dialog: ConfirmationDialog
@@ -60,6 +80,11 @@ var _sections_parent: VBoxContainer
 ## The GRT Settings section at the top: its session options (filled by
 ## setup_tuner()) above the Scene and Scopes groups.
 var _grt_options: VBoxContainer
+## GRT's own settings: a drawer in the title bar under the chevron line that
+## opens and closes it.
+var _grt_scroll: ScrollContainer
+var _grt_drawer: PanelContainer
+var _grt_chevron: Button
 var _scopes_box: VBoxContainer
 var _toggle_checks: Dictionary = {}  # "textures"/"lighting"/"sky" -> CheckButton
 ## Refresh closures for the schema rows: {widget: Control, refresh: Callable}.
@@ -137,13 +162,11 @@ func _ready() -> void:
 	# The performance monitors dock here while the panel is shown.
 	monitor_slot = named(HBoxContainer.new(), "Monitors")
 	frame.add_child(monitor_slot, true)
-	# Save scope and profiles, filled in by setup_tuner().
+	# Autosave, Save and the scene name, filled in by setup_tuner().
 	_session_bar = named(HBoxContainer.new(), "Session")
 	_session_bar.add_theme_constant_override("separation", 4)
 	frame.add_child(_session_bar, true)
-	var title_rule: HSeparator = named(HSeparator.new(), "Title")
-	title_rule.modulate = Color(1.0, 1.0, 1.0, 0.35)
-	frame.add_child(title_rule, true)
+	_build_grt_drawer(frame)
 
 	var scroll: ScrollContainer = named(ScrollContainer.new(), "Panel")
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -158,13 +181,17 @@ func _ready() -> void:
 	_title_label.bbcode_enabled = true
 	# [center] rather than horizontal_alignment, which RichTextLabel only has
 	# since Godot 4.5.
-	_title_label.text = "[center][b]Godot Render Tuner[/b]"
+	_title_label.text = "[center][img=20x20]%s[/img] [b]Godot Render Tuner[/b]" \
+			% icon_path("Camera3D")
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.fit_content = true
+	_title_label.scroll_active = false
 	_title_label.add_theme_font_size_override("normal_font_size", 16)
 	_title_label.add_theme_font_size_override("bold_font_size", 22)
 	_title_row.add_child(_title_label, true)
 	_close_button = named(Button.new(), "Close")
-	_close_button.text = "X"
+	_close_button.icon = _icon("GuiClose")
+	_style_icon_button(_close_button)
 	_close_button.focus_mode = Control.FOCUS_NONE
 	_close_button.tooltip_text = "Close GRT"
 	_close_button.pressed.connect(func() -> void:
@@ -173,6 +200,36 @@ func _ready() -> void:
 	)
 	_title_row.add_child(_close_button, true)
 	_sections_parent = _box
+
+
+## The path of one of the editor icons copied into shared/icons (the editor's
+## own icons don't exist in a running game).
+func icon_path(icon: String) -> String:
+	return get_script().resource_path.get_base_dir().path_join("../../shared/icons/%s.svg" % icon).simplify_path()
+
+
+func _icon(icon: String) -> Texture2D:
+	return load(icon_path(icon)) as Texture2D
+
+
+## An icon button that looks flat until hovered.
+static func _style_icon_button(button: Button) -> void:
+	var empty := StyleBoxEmpty.new()
+	empty.set_content_margin_all(3.0)
+	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.14), 3.0)
+	var pressed: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.24), 3.0)
+	for box: StyleBoxFlat in [hover, pressed]:
+		box.content_margin_top = 3.0
+		box.content_margin_bottom = 3.0
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("icon_normal_color", Color(1.0, 1.0, 1.0, 0.7))
+	button.add_theme_color_override("icon_hover_color", Color.WHITE)
+	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
@@ -196,15 +253,18 @@ func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
 	# startup; the operator opens what they need. This panel has no idea what
 	# any section contains.
 	_persistent_rows = true
-	var first: bool = true
+	_compare_box = named(VBoxContainer.new(), "Compare")
+	_compare_box.add_theme_constant_override("separation", 6)
+	_compare_box.visible = false
+	_box.add_child(_compare_box, true)
 	for meta: Dictionary in _settings.sections():
 		if meta["id"] == DEBUG_SECTION or not _settings.section_available(meta["id"]):
 			continue
-		if not first:
-			_add_separator()
-		first = false
+		var sep: HSeparator = _add_separator()
 		var box: VBoxContainer = _collapsible(meta["name"], true)
-		_section_headers[meta["id"]] = {"header": box.get_meta("header"), "meta": meta}
+		_section_nodes[meta["id"]] = {"section": box.get_meta("section"), "sep": sep}
+		_section_headers[meta["id"]] = {"header": box.get_meta("header"),
+				"row": box.get_meta("header_row"), "meta": meta}
 		if not meta["family"].is_empty():
 			_build_family_section(box, meta)
 		else:
@@ -213,6 +273,7 @@ func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
 	_build_restart_legend()
 	_build_module_note()
 	_update_section_headers()
+	_tidy_separators()
 
 
 ## Hands the panel its session: brands the title with the autoload version,
@@ -226,6 +287,8 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	_close_button.visible = true
 	_build_clear_all()
 	_build_session_bar()
+	_build_compare_bar()
+	_build_layer_controls()
 	# The hotkey button follows preference changes (e.g. a programmatic
 	# rebind); the key and its modifiers arrive as separate writes.
 	_prefs.prefs_changed.connect(func(key: String) -> void:
@@ -264,7 +327,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	settings_content.add_child(hotkey_row, true)
 	refresh_hotkey_label()
 	settings_content = _scopes_box
-	var scopes_check: CheckButton = _toggle_row(settings_content, "Show scopes",
+	var scopes_check: CheckButton = _toggle_row(settings_content, "Show (V)ideo scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", true)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
 	scopes_check.tooltip_text = "Shows the scopes turned on below, or hides them all."
@@ -274,72 +337,104 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			func() -> bool: return bool(_prefs.get_value(key, false)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
 		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
-				+ "with the panel and in the HUD + scopes view (F12)."
+				+ "with the panel and in the HUD + scopes view (F12 or X)."
 	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
 	zebra_check.tooltip_text = "Draws diagonal stripes on the parts of the view at 100% brightness."
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
-			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false))))
+			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false)))
+		elif key == "scopes":  # The V key.
+			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", true))))
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
-	keys.text = ("(%s) close · (F12) panel / HUD + scopes / HUD / hidden · (R)eset pose · "
-			+ "(1-0) profile · Ctrl+(1-0) save to profile · (Tab/Shift+Tab) next/previous profile · Ctrl+Z undo · Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()
+	keys.text = ("(%s) close · (F12 or X) panel / HUD + scopes / HUD / hidden · (V)ideo scopes · (R)eset pose · "
+			+ "(1-0) compare slot · (Tab/Shift+Tab) next/previous slot · "
+			+ "Ctrl+S save · Ctrl+Z undo · "
+			+ "Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()
 	keys.add_theme_font_size_override("font_size", 11)
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.modulate = Color(1.0, 1.0, 1.0, 0.65)
 	_box.add_child(keys, true)
+	refresh_compare()
 
 
-## The "!" button left of the close X: asks for confirmation, then clears the
-## saved settings of the selected save scope (global or this scene).
+## The reset button left of the close X: asks what to clear (this scene's
+## Scene layers, the Global layer or the comparison), then clears it.
 func _build_clear_all() -> void:
 	_clear_all_button = named(Button.new(), "Clear All")
-	_clear_all_button.text = "!"
+	_clear_all_button.icon = _icon("RotateLeft")
+	_style_icon_button(_clear_all_button)
 	_clear_all_button.focus_mode = Control.FOCUS_NONE
-	_clear_all_button.tooltip_text = "Clear All GRT Settings"
+	_clear_all_button.tooltip_text = "Clear GRT settings: this scene's, Global, or the comparison"
 	_title_row.add_child(_clear_all_button, true)
 	_title_row.move_child(_clear_all_button, _close_button.get_index())
-	_clear_all_dialog = named(ConfirmationDialog.new(), "Clear All")
-	_clear_all_dialog.title = "Clear All GRT Settings"
-	_clear_all_dialog.theme = theme
-	# Let the theme's dark rounded frame show instead of the window's own
-	# grey clear color.
-	_clear_all_dialog.transparent_bg = true
-	_clear_all_dialog.get_label().add_theme_font_size_override("font_size", 13)
-	_clear_all_dialog.dialog_text = ("Choose what to reset. Its saved GRT settings are\n"
-			+ "removed and the game goes back to its own values.\n"
-			+ "This cannot be undone.")
-	# One button per thing to clear (shown when there is one); OK is unused.
+	_clear_all_dialog = _dialog("Clear All", "Clear GRT Settings",
+			"Choose what to clear. The game goes back to what is left\n"
+			+ "(Global, then its own values). This cannot be undone.")
+	# One button per thing to clear; OK is unused. Each is added left of the
+	# last: Comparison, Scene, Global, Cancel.
 	_clear_all_dialog.get_ok_button().visible = false
-	# Each button is added left of the last: Profile, Scene, Global, Cancel.
 	_clear_global_button = _clear_all_dialog.add_button("Clear Global", false, "global")
 	_clear_scene_button = _clear_all_dialog.add_button("", false, "scene")
-	_clear_profile_button = _clear_all_dialog.add_button("", false, "profile")
+	_clear_compare_button = _clear_all_dialog.add_button("Clear Comparison", false, "compare")
+	for button: Button in [_clear_compare_button, _clear_scene_button, _clear_global_button]:
+		_accent_button(button)
+	_clear_all_dialog.custom_action.connect(_on_clear_action)
+	_clear_all_button.pressed.connect(func() -> void:
+		_clear_scene_button.visible = _tuner.has_scene_section()
+		_clear_scene_button.text = "Clear Scene %s" % _tuner.scene_label()
+		_clear_compare_button.visible = not _tuner.autoload.layers.compared().is_empty()
+		_clear_all_dialog.reset_size()
+		_clear_all_dialog.popup_centered())
+	_clear_layer_dialog = _dialog("Clear Layer", "Reset Section", "")
+	_clear_layer_dialog.get_ok_button().visible = false
+	# Added right to left: Defaults, GRT (or Scene), Cancel.
+	_clear_layer_global = _clear_layer_dialog.add_button("Clear GRT", false, "global")
+	_clear_layer_scene = _clear_layer_dialog.add_button("Clear Scene", false, "scene")
+	_clear_layer_defaults = _clear_layer_dialog.add_button("Set to Defaults", false, "defaults")
+	for button: Button in [_clear_layer_global, _clear_layer_scene, _clear_layer_defaults]:
+		_accent_button(button)
+	_clear_layer_dialog.custom_action.connect(func(action: StringName) -> void:
+		_clear_layer_dialog.hide()
+		if String(action) == "defaults":
+			_tuner.set_section_defaults(_clear_layer_section)
+		else:
+			_tuner.clear_layer(_clear_layer_section)
+		refresh_layers())
+
+
+## A confirmation dialog in the tuner's look, added to the panel.
+func _dialog(base: String, title: String, text: String) -> ConfirmationDialog:
+	var dialog: ConfirmationDialog = named(ConfirmationDialog.new(), base)
+	dialog.title = title
+	dialog.theme = theme
+	# Let the theme's dark rounded frame show instead of the window's own
+	# grey clear color.
+	dialog.transparent_bg = true
+	dialog.get_label().add_theme_font_size_override("font_size", 13)
+	dialog.dialog_text = text
+	for button: Button in [dialog.get_ok_button(), dialog.get_cancel_button()]:
+		button.add_theme_font_size_override("font_size", 13)
+		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	add_child(dialog, true)
+	return dialog
+
+
+## A dialog button in the accent color.
+static func _accent_button(button: Button) -> void:
 	var accent: StyleBoxFlat = _pill(GRTTuner.ACCENT)
 	accent.content_margin_top = 4.0
 	accent.content_margin_bottom = 4.0
 	var accent_hover: StyleBoxFlat = accent.duplicate()
 	accent_hover.bg_color = GRTTuner.ACCENT.lightened(0.15)
-	for button: Button in [_clear_profile_button, _clear_scene_button,
-			_clear_global_button, _clear_all_dialog.get_cancel_button()]:
-		button.add_theme_font_size_override("font_size", 13)
-		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		if button != _clear_all_dialog.get_cancel_button():
-			button.add_theme_stylebox_override("normal", accent)
-			button.add_theme_stylebox_override("hover", accent_hover)
-			button.add_theme_stylebox_override("pressed", accent_hover)
-	_clear_all_dialog.custom_action.connect(_on_clear_action)
-	add_child(_clear_all_dialog, true)
-	_clear_all_button.pressed.connect(func() -> void:
-		_clear_profile_button.visible = _tuner.active_profile >= 0
-		_clear_profile_button.text = "Clear Profile %d" % _tuner.active_profile
-		_clear_scene_button.visible = _tuner.has_scene_section()
-		_clear_scene_button.text = "Clear Scene %s" % _tuner.scene_label()
-		_clear_all_dialog.reset_size()
-		_clear_all_dialog.popup_centered())
+	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_stylebox_override("normal", accent)
+	button.add_theme_stylebox_override("hover", accent_hover)
+	button.add_theme_stylebox_override("pressed", accent_hover)
 
 
 func _on_clear_action(action: StringName) -> void:
@@ -347,99 +442,290 @@ func _on_clear_action(action: StringName) -> void:
 	if _tuner == null:
 		return
 	match String(action):
-		"profile":
-			_tuner.clear_profile(_tuner.active_profile)
+		"compare":
+			_tuner.clear_compare()
 		"scene":
-			_tuner.clear_section(_tuner.autoload.scene_section())
+			_tuner.clear_scene()
 		"global":
-			_tuner.clear_section(GRTConfigStore.GLOBAL_SECTION)
+			_tuner.clear_global()
 
 
-## The session bar: where changes are saved (Global | Scene) and its autosave
-## switch, then the profiles 1-0 and theirs. A profile button shows three
-## states: selected (filled), saved, and empty (dim).
+## The session bar: Autosave, the Save button (lit while there are unsaved
+## changes) and the scene whose Scene layers the sections edit.
 func _build_session_bar() -> void:
-	var scope_strip: PanelContainer = named(PanelContainer.new(), "Scope Modes")
-	scope_strip.add_theme_stylebox_override("panel", _strip_style())
-	var scope_row: HBoxContainer = named(HBoxContainer.new(), "Scope Modes")
-	scope_row.add_theme_constant_override("separation", 0)
-	scope_strip.add_child(scope_row, true)
-	var group := ButtonGroup.new()
-	var titles: Array[String] = ["Global", "Scene"]
-	var tips: Array[String] = ["Changes are saved for all scenes.",
-		"Changes are saved for this scene only, over the global ones."]
-	for i: int in 2:
-		var button: Button = named(Button.new(), titles[i] + " Scope")
-		button.text = titles[i]
-		button.tooltip_text = tips[i]
-		button.toggle_mode = true
-		button.button_group = group
-		button.focus_mode = Control.FOCUS_NONE
-		_style_mode_button(button, 5.0)
-		button.button_pressed = _tuner.scope == i
-		button.toggled.connect(func(on: bool) -> void:
-			if on:
-				_tuner.scope = i)
-		scope_row.add_child(button, true)
-	_session_bar.add_child(scope_strip, true)
-	var scope_save: CheckButton = named(CheckButton.new(), "Scope Autosave")
-	scope_save.focus_mode = Control.FOCUS_NONE
-	scope_save.button_pressed = _tuner.persist
-	scope_save.tooltip_text = "Autosave: changes are written to the Global or " \
-			+ "Scene settings as you make them.\nOff: changes last only for this session."
-	scope_save.toggled.connect(func(on: bool) -> void:
+	_autosave_check = named(CheckButton.new(), "Autosave")
+	_autosave_check.text = "Autosave"
+	_autosave_check.add_theme_font_size_override("font_size", 12)
+	_autosave_check.focus_mode = Control.FOCUS_NONE
+	_autosave_check.button_pressed = _tuner.persist
+	_autosave_check.tooltip_text = "Autosave: every change is written to grt_config.ini " \
+			+ "as you make it.\nOff: changes are kept until you Save (Ctrl+S)."
+	_autosave_check.toggled.connect(func(on: bool) -> void:
 		_tuner.persist = on
-		_prefs.set_value("persist", on))
-	_session_bar.add_child(scope_save, true)
+		_prefs.set_value("persist", on)
+		if on:
+			_tuner.save_now()
+		refresh_layers())
+	_session_bar.add_child(_autosave_check, true)
+	_save_button = named(Button.new(), "Save")
+	_save_button.text = "Save"
+	_save_button.focus_mode = Control.FOCUS_NONE
+	_save_button.tooltip_text = "Write the unsaved changes to grt_config.ini (Ctrl+S)."
+	_style_mode_button(_save_button, 8.0)
+	_save_button.add_theme_font_size_override("font_size", 12)
+	_save_button.pressed.connect(func() -> void: _tuner.save_now())
+	_session_bar.add_child(_save_button, true)
 	var spacer: Control = named(Control.new(), "Session Spacer")
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_session_bar.add_child(spacer, true)
+	_scene_label = named(Label.new(), "Scene Name")
+	_scene_label.add_theme_font_size_override("font_size", 11)
+	_scene_label.modulate = Color(1.0, 1.0, 1.0, 0.6)
+	_scene_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_session_bar.add_child(_scene_label, true)
+	refresh_layers()
 
-	var strip: PanelContainer = named(PanelContainer.new(), "Profile Modes")
-	strip.add_theme_stylebox_override("panel", _strip_style())
-	var row: HBoxContainer = named(HBoxContainer.new(), "Profile Modes")
-	row.add_theme_constant_override("separation", 0)
-	strip.add_child(row, true)
-	for slot: int in [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]:
-		var button: Button = named(Button.new(), "Profile %d" % slot)
-		button.text = str(slot)
-		button.tooltip_text = ("Profile %d: press %d or click to switch (a new profile "
-				+ "starts from the game's own settings).\nCtrl+%d or Ctrl+click saves "
-				+ "the current settings here.") % [slot, slot, slot]
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		_style_mode_button(button, 4.0)
+
+## Builds each section's header controls: [Global | Scene], Compare and the
+## reset button.
+func _build_layer_controls() -> void:
+	for section_id: String in _section_headers:
+		var row: HBoxContainer = _section_headers[section_id]["row"]
+		var title: String = _settings.section_title(section_id)
+		var layer_strip: PanelContainer = named(PanelContainer.new(), section_id + " Layers")
+		layer_strip.add_theme_stylebox_override("panel", _strip_style())
+		layer_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var layer_row: HBoxContainer = named(HBoxContainer.new(), section_id + " Layers")
+		layer_row.add_theme_constant_override("separation", 0)
+		layer_strip.add_child(layer_row, true)
+		var layer_buttons: Dictionary = {}
+		for which: String in ["global", "scene"]:
+			var button: Button = _header_button(section_id + " " + which, which.substr(0, 1).to_upper())
+			button.tooltip_text = ("Global: %s values for every scene." if which == "global"
+					else "Scene: %s values for this scene only. The first click copies Global.") % title
+			button.pressed.connect(func() -> void:
+				_tuner.select_layer(section_id, which)
+				refresh_layers())
+			layer_row.add_child(button, true)
+			layer_buttons[which] = button
+		row.add_child(layer_strip, true)
+		var compare_strip: PanelContainer = named(PanelContainer.new(), section_id + " Compare")
+		compare_strip.add_theme_stylebox_override("panel", _strip_style())
+		compare_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var compare: Button = _header_button(section_id + " Compare", "Compare")
+		compare.tooltip_text = ("Compare %s: moves it to the top and saves its values into the "
+				+ "slots 1-0 above, to switch between with the number keys.") % title
+		compare.toggled.connect(func(on: bool) -> void: _tuner.set_compared(section_id, on))
+		compare_strip.add_child(compare, true)
+		row.add_child(compare_strip, true)
+		var clear: Button = named(Button.new(), section_id + " Clear")
+		clear.icon = _icon("RotateLeft")
+		_style_icon_button(clear)
+		clear.focus_mode = Control.FOCUS_NONE
+		clear.tooltip_text = ("Reset %s: clear its Scene values (back to Global), "
+				+ "or its Global values (back to the project settings), or set it to defaults.") % title
+		clear.pressed.connect(func() -> void:
+			_clear_layer_section = section_id
+			var scene: bool = _tuner.autoload.layers.layer(section_id) == "scene"
+			_clear_layer_scene.visible = scene
+			_clear_layer_global.visible = not scene
+			_clear_layer_defaults.visible = not scene
+			_clear_layer_dialog.dialog_text = ("%s uses this scene's values.\n\n"
+					+ "Clear Scene: revert to Global.") % title if scene \
+					else ("%s uses the Global values.\n\n"
+					+ "Clear GRT: revert to the project settings.\n"
+					+ "Set to Defaults: set every value to its default.") % title
+			_clear_layer_dialog.reset_size()
+			_clear_layer_dialog.popup_centered())
+		row.add_child(clear, true)
+		_layer_controls[section_id] = {"layers": layer_buttons, "compare": compare,
+			"clear": clear}
+	refresh_layers()
+
+
+## The comparison's slots 1-0, under the GRT Settings chevron while sections are
+## compared. A click on an empty slot saves the compared sections into it, on
+## a filled one loads it; Ctrl+click overwrites, Alt+click erases. Each slot shows the GPU time
+## measured while it was on screen.
+func _build_compare_bar() -> void:
+	_compare_bar = named(PanelContainer.new(), "Compare")
+	_compare_bar.add_theme_stylebox_override("panel", _section_style())
+	var frame: Node = _grt_scroll.get_parent()
+	frame.add_child(_compare_bar, true)
+	frame.move_child(_compare_bar, _grt_scroll.get_index() + 1)
+	var box: VBoxContainer = named(VBoxContainer.new(), "Compare")
+	box.add_theme_constant_override("separation", 2)
+	_compare_bar.add_child(box, true)
+	var caption_row: HBoxContainer = named(HBoxContainer.new(), "Compare Caption")
+	caption_row.add_theme_constant_override("separation", 8)
+	box.add_child(caption_row, true)
+	var caption: Label = named(Label.new(), "Compare Caption")
+	caption.text = "Compare"
+	caption.add_theme_font_size_override("font_size", 14)
+	caption_row.add_child(caption, true)
+	var help: Label = named(Label.new(), "Compare Help")
+	help.text = "Click a slot to load it, or to save into an empty one.\n" \
+			+ "Ctrl+click saves over it, Alt+click erases it.\n" \
+			+ "Keys 1-0 load, Tab/Shift+Tab rotates through profiles."
+	help.add_theme_font_size_override("font_size", 10)
+	help.modulate = Color(1.0, 1.0, 1.0, 0.6)
+	# The block sits on the right; its lines stay left-aligned.
+	help.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption_row.add_child(help, true)
+	var slots: HBoxContainer = named(HBoxContainer.new(), "Compare Slots")
+	slots.add_theme_constant_override("separation", 0)
+	box.add_child(slots, true)
+	for slot: int in GRTLayers.SLOTS:
+		var cell: VBoxContainer = named(VBoxContainer.new(), "Compare Slot %d" % slot)
+		cell.add_theme_constant_override("separation", 0)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var button: Button = _header_button("Compare Slot %d" % slot, str(slot))
+		button.add_theme_font_size_override("font_size", 13)
+		button.tooltip_text = ("Slot %d: click to save the compared sections' values here, "
+				+ "or to load them once saved. Ctrl+click saves over it, Alt+click erases it. "
+				+ "The %d key loads it.") \
+				% [slot, slot]
 		button.pressed.connect(func() -> void:
-			if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META):
-				_tuner.save_profile(slot)
+			var layers: GRTLayers = _tuner.autoload.layers
+			if Input.is_key_pressed(KEY_ALT):
+				_tuner.erase_slot(slot)
+			elif Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) \
+					or not layers.has_slot(slot):
+				_tuner.save_slot(slot)
 			else:
-				_tuner.apply_profile(slot)
-			refresh_profiles())
-		row.add_child(button, true)
-		_profile_buttons[slot] = button
-	_session_bar.add_child(strip, true)
-	var profile_save: CheckButton = named(CheckButton.new(), "Profile Autosave")
-	profile_save.focus_mode = Control.FOCUS_NONE
-	profile_save.button_pressed = _tuner.profile_autosave()
-	profile_save.tooltip_text = "Autosave to profile: changes are also written " \
-			+ "to the selected profile."
-	profile_save.toggled.connect(func(on: bool) -> void:
-		_prefs.set_value("profile_autosave", on))
-	_session_bar.add_child(profile_save, true)
-	refresh_profiles()
+				_tuner.load_slot(slot)
+			refresh_layers())
+		cell.add_child(button, true)
+		var time: Label = named(Label.new(), "Compare Slot %d Time" % slot)
+		time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		time.add_theme_font_size_override("font_size", 9)
+		time.modulate = Color(1.0, 1.0, 1.0, 0.6)
+		time.tooltip_text = "GPU frame time (ms) while this slot was on screen."
+		time.mouse_filter = Control.MOUSE_FILTER_PASS
+		cell.add_child(time, true)
+		slots.add_child(cell, true)
+		_compare_slots[slot] = {"button": button, "time": time}
 
 
-## Shows which profile is selected, which slots hold a profile and which are
-## empty.
-func refresh_profiles() -> void:
+## Moves the compared sections to the top of the list (opening each one that
+## joins) and the others back to their place, and shows the slot strip while
+## anything is compared.
+func refresh_compare() -> void:
+	if _tuner == null or _compare_box == null:
+		return
+	var compared: Array[String] = _tuner.autoload.layers.compared()
+	var anchor: int = _compare_box.get_index() + 1
+	for section_id: String in _section_nodes:
+		var nodes: Dictionary = _section_nodes[section_id]
+		var section: VBoxContainer = nodes["section"]
+		var sep: HSeparator = nodes["sep"]
+		var target: Container = _compare_box if compared.has(section_id) else _box
+		if section.get_parent() != target:
+			if target == _compare_box:
+				var header: Button = _section_headers[section_id]["header"]
+				if header.text.begins_with("▸"):
+					header.pressed.emit()
+			sep.reparent(target, false)
+			section.reparent(target, false)
+		if target == _box:
+			# Back in panel order, after the sections before it.
+			_box.move_child(sep, anchor)
+			_box.move_child(section, anchor + 1)
+			anchor += 2
+		else:
+			_compare_box.move_child(sep, -1)
+			_compare_box.move_child(section, -1)
+	_compare_box.visible = not compared.is_empty()
+	_tidy_separators()
+	refresh_layers()
+
+
+## Hides a section line with nothing above it, or right under another line.
+func _tidy_separators() -> void:
+	for box: Container in [_box, _compare_box]:
+		if box == null:
+			continue
+		var previous: Control = null
+		for child: Node in box.get_children():
+			if not (child is Control):
+				continue
+			var control: Control = child
+			if control is HSeparator and control.name.begins_with("Section"):
+				control.visible = previous != null and not (previous is HSeparator)
+			if control.visible:
+				previous = control
+
+
+## Each slot's GPU time, from the tuner's measurements.
+func refresh_slot_times() -> void:
 	if _tuner == null:
 		return
-	var saved: Array[int] = _tuner.autoload.profile_slots()
-	for slot: int in _profile_buttons:
-		var button: Button = _profile_buttons[slot]
-		button.set_pressed_no_signal(slot == _tuner.active_profile)
-		var alpha: float = 0.85 if saved.has(slot) else 0.3
-		button.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, alpha))
+	for slot: int in _compare_slots:
+		var time: Label = _compare_slots[slot]["time"]
+		var ms: float = float(_tuner.slot_gpu.get(slot, -1.0))
+		time.text = "%.2f" % ms if ms >= 0.0 else " "
+
+
+## A small mode button for a section header's strips.
+func _header_button(base: String, text: String) -> Button:
+	var button: Button = named(Button.new(), base)
+	button.text = text
+	button.toggle_mode = true
+	button.focus_mode = Control.FOCUS_NONE
+	_style_mode_button(button, 3.0)
+	button.add_theme_font_size_override("font_size", 11)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var box: StyleBox = button.get_theme_stylebox(state)
+		box.content_margin_top = 1.0
+		box.content_margin_bottom = 1.0
+	return button
+
+
+## Shows each section's layer and Compare state, the comparison's slots, the
+## Save button and the scene name. A layer or slot button is filled when
+## selected (a slot only while the compared sections still have its values),
+## white when it holds values, dim when empty.
+func refresh_layers() -> void:
+	if _tuner == null:
+		return
+	var layers: GRTLayers = _tuner.autoload.layers
+	var has_scene: bool = _tuner.has_scene_section()
+	for section_id: String in _layer_controls:
+		var controls: Dictionary = _layer_controls[section_id]
+		var which: String = layers.layer(section_id)
+		var global_button: Button = controls["layers"]["global"]
+		var scene_button: Button = controls["layers"]["scene"]
+		global_button.set_pressed_no_signal(which == "global")
+		scene_button.set_pressed_no_signal(which == "scene")
+		_set_has_data(global_button, true)
+		_set_has_data(scene_button, layers.has_scene_layer(section_id))
+		scene_button.disabled = not has_scene
+		var compare: Button = controls["compare"]
+		compare.set_pressed_no_signal(layers.is_compared(section_id))
+		_set_has_data(compare, true)
+	if _compare_bar != null:
+		_compare_bar.visible = not layers.compared().is_empty()
+		var selected: int = layers.selected_slot() if _compare_bar.visible else -1
+		for slot: int in _compare_slots:
+			var button: Button = _compare_slots[slot]["button"]
+			button.set_pressed_no_signal(slot == selected)
+			_set_has_data(button, layers.has_slot(slot))
+		refresh_slot_times()
+	if _save_button != null:
+		_save_button.disabled = _tuner.persist or not layers.has_unsaved()
+		_save_button.modulate.a = 0.4 if _save_button.disabled else 1.0
+	if _scene_label != null:
+		_scene_label.text = ("Scene: " + _tuner.scene_label()) if has_scene else "No scene file"
+		_scene_label.tooltip_text = ("Scene buttons save values for %s." % layers.scene_id) \
+				if has_scene else ("This scene has no file or apply_scene() id, "
+				+ "so its sections only have Global values.")
+
+
+## White text on a button that holds values, grey on an empty one.
+static func _set_has_data(button: Button, has_data: bool) -> void:
+	button.add_theme_color_override("font_color",
+			Color(1.0, 1.0, 1.0, 0.95 if has_data else 0.3))
 
 
 ## Updates the hotkey button's label from the stored binding.
@@ -468,20 +754,28 @@ func add_extra_control(control: Control) -> void:
 ## Adds a collapsible accordion section: "<Title>SectionVBox" holding a flat
 ## header button that toggles the content's visibility and the content box,
 ## on a darker panel (SECTION_STYLE) so a section's rows read apart from its
-## header. Returns the content box to fill; its "header" meta is the button.
+## header. Returns the content box to fill; its "header" meta is the button,
+## "header_row" the row it sits in (where a section's controls go).
 func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	var section: VBoxContainer = named(VBoxContainer.new(), title + " Section")
 	section.add_theme_constant_override("separation", 4)
+	var header_row: HBoxContainer = named(HBoxContainer.new(), title + " Header")
+	header_row.add_theme_constant_override("separation", 4)
 	var header: Button = named(Button.new(), title + " Expand")
 	header.focus_mode = Control.FOCUS_NONE
 	header.flat = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.clip_text = true
+	header.tooltip_text = title
 	header.text = ("▸ " if collapsed else "▾ ") + title
 	var frame: PanelContainer = named(PanelContainer.new(), title)
 	frame.add_theme_stylebox_override("panel", _section_style())
 	var content: VBoxContainer = named(VBoxContainer.new(), title)
 	content.add_theme_constant_override("separation", 4)
 	content.set_meta("header", header)
+	content.set_meta("header_row", header_row)
+	content.set_meta("section", section)
 	frame.visible = not collapsed
 	content.visible = not collapsed
 	header.pressed.connect(func() -> void:
@@ -490,7 +784,8 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 		header.text = ("▾ " if content.visible else "▸ ") + title
 	)
 	frame.add_child(content, true)
-	section.add_child(header, true)
+	header_row.add_child(header, true)
+	section.add_child(header_row, true)
 	section.add_child(frame, true)
 	_sections_parent.add_child(section, true)
 	return content
@@ -1374,8 +1669,64 @@ func _on_effects_restored() -> void:
 ## The GRT Settings section at the top of the panel: the session options,
 ## then the Scene group (view toggles, debug views, camera and sun) and the
 ## Scopes group, set off from the tuning sections by a line.
+## The chevron line (------v------) and the GRT Settings drawer it opens
+## under it; the line stays put, so the same click closes it again. The
+## drawer scrolls on its own once it would take over half the screen.
+func _build_grt_drawer(frame: VBoxContainer) -> void:
+	var handle: HBoxContainer = named(HBoxContainer.new(), "GRT Settings Handle")
+	handle.add_theme_constant_override("separation", 6)
+	frame.add_child(handle, true)
+	_grt_scroll = named(ScrollContainer.new(), "GRT Settings")
+	_grt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_grt_scroll.visible = false
+	frame.add_child(_grt_scroll, true)
+	_grt_drawer = named(PanelContainer.new(), "GRT Settings")
+	_grt_drawer.add_theme_stylebox_override("panel", _section_style())
+	_grt_drawer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grt_drawer.minimum_size_changed.connect(_fit_grt_drawer)
+	_grt_scroll.add_child(_grt_drawer, true)
+	_grt_chevron = named(Button.new(), "GRT Settings Expand")
+	_grt_chevron.flat = true
+	_grt_chevron.focus_mode = Control.FOCUS_NONE
+	_grt_chevron.text = "▼"
+	_grt_chevron.tooltip_text = "GRT Settings: the overlay's own options, the scene view and the scopes."
+	_grt_chevron.add_theme_font_size_override("font_size", 12)
+	_grt_chevron.custom_minimum_size.x = 56.0
+	_grt_chevron.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.75))
+	_grt_chevron.add_theme_color_override("font_hover_color", Color.WHITE)
+	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.12), 6.0)
+	hover.content_margin_top = 0.0
+	hover.content_margin_bottom = 0.0
+	var plain := StyleBoxEmpty.new()
+	_grt_chevron.add_theme_stylebox_override("normal", plain)
+	_grt_chevron.add_theme_stylebox_override("hover", hover)
+	_grt_chevron.add_theme_stylebox_override("pressed", hover)
+	_grt_chevron.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_grt_chevron.pressed.connect(func() -> void:
+		_grt_scroll.visible = not _grt_scroll.visible
+		_grt_chevron.text = "▲" if _grt_scroll.visible else "▼"
+		_fit_grt_drawer())
+	for side: int in 2:
+		var line: HSeparator = named(HSeparator.new(), "GRT Settings Handle")
+		line.modulate = Color(1.0, 1.0, 1.0, 0.35)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		handle.add_child(line, true)
+		if side == 0:
+			handle.add_child(_grt_chevron, true)
+
+
+## Sizes the open drawer to its content, at most half the screen.
+func _fit_grt_drawer() -> void:
+	if _grt_scroll == null or not _grt_scroll.visible or not is_inside_tree():
+		return
+	var cap: float = get_viewport_rect().size.y * 0.5
+	_grt_scroll.custom_minimum_size.y = minf(_grt_drawer.get_combined_minimum_size().y, cap)
+
+
 func _build_grt_settings() -> void:
-	var content: VBoxContainer = _collapsible("GRT Settings", true)
+	var content: VBoxContainer = named(VBoxContainer.new(), "GRT Settings")
+	content.add_theme_constant_override("separation", 4)
+	_grt_drawer.add_child(content, true)
 	_grt_options = named(VBoxContainer.new(), "GRT Options")
 	_grt_options.add_theme_constant_override("separation", 4)
 	content.add_child(_grt_options, true)
@@ -1391,7 +1742,6 @@ func _build_grt_settings() -> void:
 	scene_content.add_child(_light_box, true)
 	_build_light_controls(_light_box)
 	_scopes_box = _group(content, "Scopes")
-	_add_separator()
 
 
 ## The debug views (Viewport debug draw and any other DEBUG_SECTION rows),

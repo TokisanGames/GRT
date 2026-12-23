@@ -113,6 +113,16 @@ func row_hidden(row: Dictionary) -> bool:
 	return provider != null and not provider.has_target()
 
 
+## True when `source`/`key` is saved: a registered key that is not
+## selector-owned, live-only or driven by a bound integration.
+func persists(source: String, key: String) -> bool:
+	var provider: GRTSettingsProvider = catalog.get_provider(source)
+	if provider == null:
+		return false
+	var entry: Dictionary = provider.schema_entry(key)
+	return not entry.is_empty() and not _skips_persistence(source, entry)
+
+
 ## Keys never written to the config: selector-owned (hidden), live-only
 ## (persist: false), or driven by a bound integration.
 func _skips_persistence(source: String, entry: Dictionary) -> bool:
@@ -213,7 +223,7 @@ func clear_all() -> void:
 			var start: Variant = provider.get_baseline(key)
 			var value: Variant = get_value(provider.section, key)
 			if has_override(provider.section, key) \
-					or (start != null and value != null and not _same(value, start)):
+					or (start != null and value != null and not same(value, start)):
 				clear(provider.section, key)
 	_restoring = false
 	state_restored.emit()
@@ -238,10 +248,11 @@ func is_modified(section: String, key: String) -> bool:
 	var default: Variant = get_default(section, key)
 	if value == null or default == null:
 		return false
-	return not _same(value, default)
+	return not same(value, default)
 
 
-static func _same(a: Variant, b: Variant) -> bool:
+## Equal values, numbers and colors approximately.
+static func same(a: Variant, b: Variant) -> bool:
 	var numeric: Array[int] = [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]
 	if numeric.has(typeof(a)) and numeric.has(typeof(b)):
 		return is_equal_approx(float(a), float(b))
@@ -460,6 +471,27 @@ func serialize() -> Dictionary:
 			continue
 		out[provider.section] = values
 	return out
+
+
+## Puts each of `rows` ([{source, key}]) to its value in `data` (a saved
+## settings dict), or back to its starting value where `data` has none.
+## Silent like restore(); emits state_restored once.
+func apply_values(rows: Array, data: Dictionary) -> void:
+	_restoring = true
+	for row: Dictionary in rows:
+		var source: String = row["source"]
+		var key: String = row["key"]
+		var values: Variant = data.get(source)
+		var value: Variant = values.get(key) if values is Dictionary else null
+		if value != null:
+			set_value(source, key, value)
+			continue
+		var start: Variant = get_baseline(source, key)
+		var now: Variant = get_value(source, key)
+		if has_override(source, key) or (start != null and now != null and not same(now, start)):
+			clear(source, key)
+	_restoring = false
+	state_restored.emit()
 
 
 ## Applies a saved settings dict. Sources without a provider, keys without a

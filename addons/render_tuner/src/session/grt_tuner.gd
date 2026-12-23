@@ -556,7 +556,7 @@ func handle_key(event: InputEvent) -> bool:
 	match event.physical_keycode:
 		KEY_F11:
 			_toggle_fullscreen()
-		KEY_F12:
+		KEY_F12, KEY_X:  # X: the same, within reach of the fly keys.
 			set_view(next_view())
 		KEY_ESCAPE:
 			if _mouse_captured:
@@ -575,6 +575,8 @@ func handle_key(event: InputEvent) -> bool:
 			toggles.toggle_color()
 		KEY_Z:
 			autoload.prefs.set_value("zebra", not bool(autoload.prefs.get_value("zebra", false)))
+		KEY_V:
+			autoload.prefs.set_value("scopes", not bool(autoload.prefs.get_value("scopes", true)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			load_slot(event.physical_keycode - KEY_0)
 		KEY_TAB:

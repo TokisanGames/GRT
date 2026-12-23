@@ -68,7 +68,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 
 | Key | Action |
 | --- | --- |
-| `F12` | Change between Overlay Panel, HUD + scopes (if any are on), FPS/GPU HUD, Hidden |
+| `F12` / `X` | Change between Overlay Panel, HUD + scopes (if any are on), FPS/GPU HUD, Hidden |
 | `F11` | Toggle full screen |
 | `Esc` | Toggle mouse capture |
 | LMB | Capture mouse |
@@ -78,6 +78,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | Mouse wheel | Camera FOV 30°–110° |
 | `T` / `L` / `K` / `C` | Toggle textures / lighting / sky / color |
 | `Z` | Toggle zebra stripes on clipped areas |
+| `V` | Toggle the video scopes |
 | `R` | Reset camera |
 | `1` ... `0` | Load a comparison slot into the compared sections |
 | `Tab` / `SHIFT+TAB` | Rotate through the filled comparison slots |
@@ -127,21 +128,14 @@ Availability of individual features depends on the renderer and Godot version:
 | Video scopes			| ✔️ 		| ✔️ 		| ❌ 			|
 | Zebra stripes			| ✔️ 		| ✔️ 		| ✔️ 			|
 
-Noteworthy new features in Godot 4.8 that we have switches for:
-
-* DirectionalLights contact shadows toggle
-
-* Multi-bounce: Godot added a [multi-bounce](https://github.com/godotengine/godot/pull/115426) ambient occlusion approximation to the project settings that reads AO and Albedo and scales ambient light. It works with all AO modes or none. SSAO, and CORTAO/XeGTAO in materials mode feed output into the AO channel, so affects multi-bounce before its calculation. In multiply mode, AO is applied after multi-bounce.
 
 
 ## Future Plans
 
 * Camera attributes (via sky3d) don't update while paused
 * Save snippets into named profiles (e.g. AO low, medium, high)
-* Click to type
 * Do profiles per section - All, 0-9 ; or global/profile
 * Allow export of profiles
-* UI: Move multibounce-ao out of ssao
 * Review environment, expose reflection source, others
 * Use RT pumbing https://github.com/godotengine/godot/pull/99119
 * Clean up / move AO example shader

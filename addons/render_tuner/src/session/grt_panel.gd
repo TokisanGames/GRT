@@ -322,7 +322,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	settings_content.add_child(hotkey_row, true)
 	refresh_hotkey_label()
 	settings_content = _scopes_box
-	var scopes_check: CheckButton = _toggle_row(settings_content, "Show scopes",
+	var scopes_check: CheckButton = _toggle_row(settings_content, "Show (V)ideo scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", true)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
 	scopes_check.tooltip_text = "Shows the scopes turned on below, or hides them all."
@@ -332,18 +332,20 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			func() -> bool: return bool(_prefs.get_value(key, false)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
 		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
-				+ "with the panel and in the HUD + scopes view (F12)."
+				+ "with the panel and in the HUD + scopes view (F12 or X)."
 	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
 	zebra_check.tooltip_text = "Draws diagonal stripes on the parts of the view at 100% brightness."
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
-			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false))))
+			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false)))
+		elif key == "scopes":  # The V key.
+			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", true))))
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
-	keys.text = ("(%s) close · (F12) panel / HUD + scopes / HUD / hidden · (R)eset pose · "
+	keys.text = ("(%s) close · (F12 or X) panel / HUD + scopes / HUD / hidden · (V)ideo scopes · (R)eset pose · "
 			+ "(1-0) compare slot · (Tab/Shift+Tab) next/previous slot · "
 			+ "Ctrl+S save · Ctrl+Z undo · "
 			+ "Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()

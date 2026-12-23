@@ -176,13 +176,17 @@ func _ready() -> void:
 	_title_label.bbcode_enabled = true
 	# [center] rather than horizontal_alignment, which RichTextLabel only has
 	# since Godot 4.5.
-	_title_label.text = "[center][b]Godot Render Tuner[/b]"
+	_title_label.text = "[center][img=20x20]%s[/img] [b]Godot Render Tuner[/b]" \
+			% icon_path("Camera3D")
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title_label.fit_content = true
+	_title_label.scroll_active = false
 	_title_label.add_theme_font_size_override("normal_font_size", 16)
 	_title_label.add_theme_font_size_override("bold_font_size", 22)
 	_title_row.add_child(_title_label, true)
 	_close_button = named(Button.new(), "Close")
-	_close_button.text = "X"
+	_close_button.icon = _icon("GuiClose")
+	_style_icon_button(_close_button)
 	_close_button.focus_mode = Control.FOCUS_NONE
 	_close_button.tooltip_text = "Close GRT"
 	_close_button.pressed.connect(func() -> void:
@@ -192,6 +196,35 @@ func _ready() -> void:
 	_title_row.add_child(_close_button, true)
 	_sections_parent = _box
 
+
+## The path of one of the editor icons copied into shared/icons (the editor's
+## own icons don't exist in a running game).
+func icon_path(icon: String) -> String:
+	return get_script().resource_path.get_base_dir().path_join("../../shared/icons/%s.svg" % icon).simplify_path()
+
+
+func _icon(icon: String) -> Texture2D:
+	return load(icon_path(icon)) as Texture2D
+
+
+## An icon button that looks flat until hovered.
+static func _style_icon_button(button: Button) -> void:
+	var empty := StyleBoxEmpty.new()
+	empty.set_content_margin_all(3.0)
+	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.14), 3.0)
+	var pressed: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.24), 3.0)
+	for box: StyleBoxFlat in [hover, pressed]:
+		box.content_margin_top = 3.0
+		box.content_margin_bottom = 3.0
+	button.add_theme_stylebox_override("normal", empty)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("hover_pressed", pressed)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	button.add_theme_color_override("icon_normal_color", Color(1.0, 1.0, 1.0, 0.7))
+	button.add_theme_color_override("icon_hover_color", Color.WHITE)
+	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
@@ -321,11 +354,12 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	refresh_compare()
 
 
-## The "!" button left of the close X: asks what to clear (this scene's
+## The reset button left of the close X: asks what to clear (this scene's
 ## Scene layers, the Global layer or the comparison), then clears it.
 func _build_clear_all() -> void:
 	_clear_all_button = named(Button.new(), "Clear All")
-	_clear_all_button.text = "!"
+	_clear_all_button.icon = _icon("RotateLeft")
+	_style_icon_button(_clear_all_button)
 	_clear_all_button.focus_mode = Control.FOCUS_NONE
 	_clear_all_button.tooltip_text = "Clear GRT settings: this scene's, Global, or the comparison"
 	_title_row.add_child(_clear_all_button, true)
@@ -435,8 +469,8 @@ func _build_session_bar() -> void:
 	refresh_layers()
 
 
-## Builds each section's header controls: [Global | Scene], Compare and "!"
-## (clear).
+## Builds each section's header controls: [Global | Scene], Compare and the
+## reset button.
 func _build_layer_controls() -> void:
 	for section_id: String in _section_headers:
 		var row: HBoxContainer = _section_headers[section_id]["row"]
@@ -468,10 +502,9 @@ func _build_layer_controls() -> void:
 		compare_strip.add_child(compare, true)
 		row.add_child(compare_strip, true)
 		var clear: Button = named(Button.new(), section_id + " Clear")
-		clear.text = "!"
-		clear.flat = true
+		clear.icon = _icon("RotateLeft")
+		_style_icon_button(clear)
 		clear.focus_mode = Control.FOCUS_NONE
-		clear.add_theme_font_size_override("font_size", 12)
 		clear.tooltip_text = "Clear %s's values in the selected layer (Global or Scene)." % title
 		clear.pressed.connect(func() -> void:
 			_clear_layer_section = section_id

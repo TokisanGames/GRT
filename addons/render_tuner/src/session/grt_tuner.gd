@@ -768,7 +768,7 @@ func select_layer(section: String, which: String) -> void:
 	_after_layers_changed()
 
 
-## Clears `section`'s selected layer (its "!").
+## Clears `section`'s selected layer (its reset button).
 func clear_layer(section: String) -> void:
 	_clearing = true
 	autoload.layers.clear_layer(section)
@@ -860,7 +860,7 @@ func has_scene_section() -> bool:
 	return autoload.layers.scene_id != GRTConfigStore.GLOBAL_SECTION
 
 
-## Top-level clears (the "!" dialog): this scene's Scene layers, the
+## Top-level clears (the title bar's reset): this scene's Scene layers, the
 ## Global layer, or the comparison. The game then runs with what is left. Not
 ## undoable: starts a fresh history.
 func clear_scene() -> void:

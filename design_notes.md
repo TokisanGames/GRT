@@ -78,6 +78,7 @@ extras/
 shared/
   white.png                        Default texture for the AO shader globals
   ao_apply_msaa.gd                 GRTAOApplyMSAA: darkens the MSAA color buffer with AO
+  icons/                           Editor icons copied from Godot (MIT), for the running game
 ```
 
 
@@ -106,13 +107,13 @@ Settings generally go in one file, `grt_config.ini`, with some specific settings
 - When run from the editor it uses: `res://grt_config.ini`, so changes can be committed in git with the project.
 - On exported games, it reads `res://grt_config.ini` for defaults, then uses: `user://grt_config.ini` for the local configuration.
 
-Each panel section has a Global layer, shared by every scene, and a Scene layer per scene. The section shows and edits the one selected for it in that scene: a scene's values don't override Global unless Scene is selected. Selecting Scene the first time copies Global. A section's "!" clears its selected layer.
+Each panel section has a Global layer, shared by every scene, and a Scene layer per scene. The section shows and edits the one selected for it in that scene: a scene's values don't override Global unless Scene is selected. Selecting Scene the first time copies Global. A section's reset button clears its selected layer.
 
 Compare moves a section to the top of the panel and shows slots 1 ... 0 in the title bar. A slot holds the values of every compared section; the first compared section's values go into slot 1, and a section added later gets its values in every filled slot. Loading a slot (its button or number key) writes into each section's selected layer, so the layers always hold what is on screen. Removing a section removes it from every slot; removing the last one clears them. Each slot shows the GPU frame time measured while it was on screen, for this session only.
 
 The file has a `[global]` section and one section per scene, named by the scene's path, or by an id passed to `apply_scene()`; a scene's section also records which sections select Scene. The comparison and its slots are saved in `[global]`. Only changed values are saved, not everything.
 
-With Autosave on, changes are written once per frame. With it off they wait for Save (Ctrl+S). The "!" in the title bar clears this scene's layers, Global, or the comparison.
+With Autosave on, changes are written once per frame. With it off they wait for Save (Ctrl+S). The reset button in the title bar clears this scene's layers, Global, or the comparison.
 
 
 ## 5. How Settings Are Found

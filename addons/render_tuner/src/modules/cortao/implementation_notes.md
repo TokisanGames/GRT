@@ -117,6 +117,11 @@ query OPTIONS14, so the failure would surface at pipeline creation.
   point last frame, clamped to the 3x3 neighbourhood's mean ± 1.5 standard
   deviations, and blended in with weight 1 - 1/frames, frames capped at
   Temporal Frames. A view that skipped a frame starts over.
+- **Denoiser.** The filter is imported twice (`#[versions]` `large` and
+  `small`, upstream's `CORTAO_LARGE_FILTER` 1 and 0). Off leaves the noise to
+  the temporal filter: `cortao_finish.glsl`, hand-written (not generated),
+  only applies the intensity and the fade. The enum keeps Large at 0 for
+  saved settings.
 - **16-bit math off.** The generator hardcodes `CORTAO_16_BIT 0` to keep the
   GLSL simple and avoid DXIL `shaderFloat16`/`storageBuffer16BitAccess`
   validation risk. Upstream reports a performance gain (not a quality gain)

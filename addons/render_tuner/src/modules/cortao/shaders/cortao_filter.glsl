@@ -1,3 +1,6 @@
+#[versions]
+large = "#define CORTAO_LARGE_FILTER 1";
+small = "#define CORTAO_LARGE_FILTER 0";
 #[compute]
 // CORTAO Reference Implementation v1.0.3
 //
@@ -30,17 +33,17 @@
 // Depth is reverse-Z: depth 0.0 = far plane (sky), 1.0 = near plane.
 //
 #version 460 core
+VERSION_DEFINES
 
 //Enable extension for loop unrolling, if supported.
 #extension GL_EXT_control_flow_attributes : enable
 
 //Allows texelFetch() without a sampler in input callbacks.
 #extension GL_EXT_samplerless_texture_functions : require
-//CORTAO defines
+//CORTAO defines (CORTAO_LARGE_FILTER comes from the #[versions] table)
 #define CORTAO_GLSL 1
 #define CORTAO_PERSPECTIVE_PROJECTION 1
 #define CORTAO_16_BIT 0 //32-bit keeps the GLSL simple and the DXIL path safe
-#define CORTAO_LARGE_FILTER 1
 #define CORTAO_FILTER_SYMMETRY 1
 
 #ifndef CORTAO_GLSL

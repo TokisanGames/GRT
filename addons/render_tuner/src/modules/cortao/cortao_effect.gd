@@ -32,7 +32,7 @@ const LOOKUP_TABLES: Dictionary = {
 	16: ["24x24x16x16_R16_UINT.bin", RenderingDevice.DATA_FORMAT_R16_UINT],
 	32: ["24x24x16x32_R32_UINT.bin", RenderingDevice.DATA_FORMAT_R32_UINT],
 }
-const SHADER_NAMES: Array[String] = ["cortao_prepass", "cortao_main", "cortao_filter", "cortao_apply"]
+const SHADER_NAMES: Array[String] = ["cortao_prepass", "cortao_main", "cortao_filter", "cortao_finish", "cortao_apply"]
 
 # --- Settings (schema-driven via GRTEffects; see apply_setting) -------------
 
@@ -68,6 +68,10 @@ var fade_distance: float = 0.0
 ## How far before Fade Distance the occlusion starts fading out, in world
 ## units.
 var fade_length: float = 20.0
+## The spatial filter: upstream's bilateral filters, which weigh neighbours
+## by depth and normal (the Filter sensitivities). Off leaves the noise to
+## the temporal filter, keeping every detail.
+var denoiser: int = Denoiser.LARGE
 ## Filter pass iterations; each extra pass widens the effective bilateral
 ## kernel (the author's suggested route to a stronger spatial denoiser).
 var denoise_passes: int = 2
@@ -89,6 +93,8 @@ var temporal_filter: bool = true
 var temporal_frames: int = 8
 
 enum SampleNoise { WHITE, HILBERT_R2 }
+## Values kept from when Large was the only filter, for saved settings.
+enum Denoiser { LARGE, SMALL, OFF }
 
 # --- Internal state ---------------------------------------------------------
 
@@ -218,6 +224,9 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 0.0, "max": 1000.0, "step": 1.0, "default": 0.0},
 	{"key": "fade_length", "label": "Fade Length", "type": "float",
 		"min": 1.0, "max": 500.0, "step": 1.0, "default": 20.0},
+	{"key": "denoiser", "label": "Denoiser", "type": "enum",
+		"options": ["Off", "Large", "Small"], "values": [Denoiser.OFF, Denoiser.LARGE, Denoiser.SMALL],
+		"default": Denoiser.LARGE},
 	{"key": "denoise_passes", "label": "Filter Passes", "type": "int",
 		"min": 1, "max": 8, "default": 2},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
@@ -259,6 +268,8 @@ func apply_setting(key: String, value: Variant) -> void:
 			temporal_noise = bool(value)
 		"sample_noise":
 			sample_noise = int(value)
+		"denoiser":
+			denoiser = int(value)
 		"temporal_filter":
 			temporal_filter = bool(value)
 		"temporal_frames":
@@ -275,10 +286,14 @@ func _initialize_compute() -> void:
 	if _rd == null:
 		return
 	_instances += 1
-	for shader_name: String in ["cortao_prepass", "cortao_filter", "cortao_apply"]:
+	for shader_name: String in ["cortao_prepass", "cortao_finish", "cortao_apply"]:
 		if not _create_pipeline(shader_name, &""):
 			_pipelines.clear()
 			return
+	if not _create_pipeline("cortao_filter", &"large") \
+			or not _create_pipeline("cortao_filter", &"small", "cortao_filter_small"):
+		_pipelines.clear()
+		return
 	_rebuild_main_pipeline()
 
 	# The packed data must be point-sampled with a zero border: out-of-screen
@@ -321,7 +336,10 @@ func _initialize_compute() -> void:
 ## The .glsl files are imported by Godot (`#[compute]` stage marker); the main
 ## pass adds one `#[versions]` entry per (sample_count, ray_count) permutation,
 ## so no GLSL is compiled at runtime. Keep that table in sync with AO_SCHEMA.
-func _create_pipeline(shader_name: String, version: StringName) -> bool:
+## The pipeline is stored under `key` (default: the shader's name).
+func _create_pipeline(shader_name: String, version: StringName, key: String = "") -> bool:
+	if key.is_empty():
+		key = shader_name
 	var file: RDShaderFile = _files.get(shader_name)
 	if file == null:
 		push_error("CORTAO %s: shader file was not loaded" % shader_name)
@@ -338,8 +356,8 @@ func _create_pipeline(shader_name: String, version: StringName) -> bool:
 	if not shader.is_valid():
 		push_error("CORTAO %s: shader_create_from_spirv failed" % shader_name)
 		return false
-	_shaders[shader_name] = shader
-	_pipelines[shader_name] = _rd.compute_pipeline_create(shader)
+	_shaders[key] = shader
+	_pipelines[key] = _rd.compute_pipeline_create(shader)
 	return true
 
 
@@ -437,21 +455,28 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	# results ping-pong between ao/ao_pong; in Materials mode the last pass
 	# writes the shared texture. Intensity and the fade apply only on the
 	# final pass (pow would compound).
-	var passes: int = maxi(1, denoise_passes)
+	var passes: int = 1 if denoiser == Denoiser.OFF else maxi(1, denoise_passes)
 	for p: int in passes:
 		var final_pass: bool = p == passes - 1
 		var dst: RID = ao_pong if source == ao else ao
 		if final_pass and apply_mode == ApplyMode.MATERIALS:
 			dst = _shared
-		_dispatch("cortao_filter", [
-			_sampled_with(0, _sampler_border, packed_data),
-			_sampled_with(1, _sampler_border, source),
-			_image(3, dst),
-		], _push([
-			_packed_resolution(size), filter_depth_sensitivity, filter_normal_sensitivity, 0,
-			intensity if final_pass else 1.0, fade.x if final_pass else 0.0,
-			fade.y if final_pass else 0.0, fade.y,
-		]), size)
+		if denoiser == Denoiser.OFF:
+			_dispatch("cortao_finish", [
+				_sampled_with(0, _sampler_border, packed_data),
+				_sampled_with(1, _sampler_border, source),
+				_image(2, dst),
+			], _push([size.x, size.y, intensity, fade.x, fade.y, 0.0, 0.0, 0.0]), size)
+		else:
+			_dispatch("cortao_filter_small" if denoiser == Denoiser.SMALL else "cortao_filter", [
+				_sampled_with(0, _sampler_border, packed_data),
+				_sampled_with(1, _sampler_border, source),
+				_image(3, dst),
+			], _push([
+				_packed_resolution(size), filter_depth_sensitivity, filter_normal_sensitivity, 0,
+				intensity if final_pass else 1.0, fade.x if final_pass else 0.0,
+				fade.y if final_pass else 0.0, fade.y,
+			]), size)
 		source = dst
 
 	if apply_mode == ApplyMode.MULTIPLY:

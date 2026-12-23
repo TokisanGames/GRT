@@ -212,6 +212,21 @@ func _icon(icon: String) -> Texture2D:
 	return load(icon_path(icon)) as Texture2D
 
 
+## Gives a row's control and its label the same tooltip (a label passes
+## clicks on, but still shows the tip). Parts with a tip of their own keep it.
+static func _tip(control: Control, text: String) -> void:
+	control.tooltip_text = text
+	var row: Node = control.get_parent()
+	if not (row is HBoxContainer):
+		return
+	for child: Node in row.get_children():
+		if child is Control and child != control and (child as Control).tooltip_text.is_empty():
+			var other: Control = child
+			other.tooltip_text = text
+			if other.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+				other.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
 ## An icon button that looks flat until hovered.
 static func _style_icon_button(button: Button) -> void:
 	var empty := StyleBoxEmpty.new()
@@ -301,20 +316,20 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	var pause_check: CheckButton = _toggle_row(settings_content, "(P)ause the game",
 		func() -> bool: return bool(_prefs.get_value("pause_game", true)),
 		func(on: bool) -> void: _prefs.set_value("pause_game", on))
-	pause_check.tooltip_text = "Pauses the game while GRT is open.\nOff: the game keeps running, " \
-			+ "so you can watch the scopes and zebra stripes in play. GRT's keys, " \
-			+ "mouse and fly camera may then conflict with the game's own input."
+	_tip(pause_check, "Pauses the game while GRT is open.\nOff: the game keeps running, "
+			+ "so you can watch the scopes and zebra stripes in play. GRT's keys, "
+			+ "mouse and fly camera may then conflict with the game's own input.")
 	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
-	apply_check.tooltip_text = "Off: grt_config.ini is not applied on boot or " \
+	_tip(apply_check, "Off: grt_config.ini is not applied on boot or " \
 			+ "scene change. The scene's own state is still read so the " \
-			+ "panel mirrors it."
+			+ "panel mirrors it.")
 	var export_check: CheckButton = _toggle_row(settings_content, "Export GRT",
 		func() -> bool: return bool(_prefs.get_value("overlay_in_export", false)),
 		func(on: bool) -> void: _prefs.set_value("overlay_in_export", on))
-	export_check.tooltip_text = "Allows the overlay hotkey to work in exported " \
-			+ "builds. Off by default for shipping."
+	_tip(export_check, "Allows the overlay hotkey to work in exported " \
+			+ "builds. Off by default for shipping.")
 	_hotkey_button = named(Button.new(), "OverlayHotkey")
 	_hotkey_button.focus_mode = Control.FOCUS_NONE
 	_hotkey_button.tooltip_text = "Click, then press a key combo (e.g. Alt+`): " \
@@ -331,22 +346,23 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	_hotkey_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hotkey_row.add_child(_hotkey_button, true)
 	settings_content.add_child(hotkey_row, true)
+	_tip(_hotkey_button, _hotkey_button.tooltip_text)
 	refresh_hotkey_label()
 	settings_content = _scopes_box
 	var scopes_check: CheckButton = _toggle_row(settings_content, "Show (V)ideo scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", true)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
-	scopes_check.tooltip_text = "Shows the scopes turned on below, or hides them all."
+	_tip(scopes_check, "Shows the scopes turned on below, or hides them all.")
 	for id: String in GRTScopes.IDS:
 		var key: String = "scope_" + id
 		var scope_check: CheckButton = _toggle_row(settings_content, GRTScopes.LABELS[id] + " scope",
 			func() -> bool: return bool(_prefs.get_value(key, false)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
-		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, in every view."
+		_tip(scope_check, "Shows this video scope at the bottom of the view, in every view.")
 	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
-	zebra_check.tooltip_text = "Draws diagonal stripes on the parts of the view at 100% brightness."
+	_tip(zebra_check, "Draws diagonal stripes on the parts of the view at 100% brightness.")
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
 			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false)))
@@ -1789,6 +1805,13 @@ func _build_scene_toggles() -> void:
 	_toggle_checks["color"] = _toggle_row(_scene_box, "(C)olor",
 		func() -> bool: return not _toggles.is_color_off(),
 		func(on: bool) -> void: _toggles.set_color_off(not on))
+	_tip(_toggle_checks["textures"], "Off: every surface gets a flat white material, "
+			+ "to judge the lighting on its own (T).")
+	_tip(_toggle_checks["lighting"], "Off: every directional light (the sun) at energy 0, "
+			+ "to see what the sky, ambient and other lights give (L).")
+	_tip(_toggle_checks["sky"], "Off: a black background, with the sky's ambient light "
+			+ "and reflections off (K).")
+	_tip(_toggle_checks["color"], "Off: saturation 0, to judge values without hue (C).")
 
 
 func _refresh_toggles() -> void:
@@ -1811,10 +1834,13 @@ func _build_camera_controls(parent: Container) -> void:
 	fov_slider.custom_minimum_size = Vector2(120.0, 16.0)
 	fov_slider.focus_mode = Control.FOCUS_NONE
 	var fly: GRTFlyCamera = _camera as GRTFlyCamera
+	var fov_tip: String = "The fly camera's vertical field of view in degrees; the mouse " \
+			+ "wheel changes it too. Click the label for %d." % int(GRTFlyCamera.DEFAULT_FOV)
 	if fly != null:
 		_slider_row(parent, "Camera FOV", fov_slider,
 			func(value: float) -> void: fly.adjust_fov(value),
 			func() -> void: fly.adjust_fov(GRTFlyCamera.DEFAULT_FOV))
+		_tip(fov_slider, fov_tip)
 		# Keep the slider in sync with mouse-wheel FOV changes.
 		fly.fov_changed.connect(func(f: float) -> void:
 			fov_slider.value = f
@@ -1823,6 +1849,7 @@ func _build_camera_controls(parent: Container) -> void:
 		_slider_row(parent, "Camera FOV", fov_slider,
 			func(value: float) -> void: _camera.fov = value,
 			func() -> void: _camera.fov = GRTFlyCamera.DEFAULT_FOV)
+		_tip(fov_slider, fov_tip)
 
 
 func _build_light_controls(parent: Container) -> void:
@@ -1852,6 +1879,10 @@ func _build_light_controls(parent: Container) -> void:
 	_slider_row(parent, "Sun elevation", _sun_elevation,
 		func(_value: float) -> void: _update_sun(),
 		func() -> void: _sun_elevation.value = _sun_home_elevation)
+	_tip(_sun_azimuth, "The sun's compass direction in degrees. Not saved: "
+			+ "a look at the scene under another light. Click the label to go back.")
+	_tip(_sun_elevation, "The sun's height above the horizon in degrees (90 is overhead). "
+			+ "Not saved. Click the label to go back.")
 
 
 ## Points the sun rows at a replacement light. A host may free and rebuild its

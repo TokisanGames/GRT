@@ -1685,34 +1685,48 @@ func _build_grt_drawer(frame: VBoxContainer) -> void:
 	_grt_drawer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grt_drawer.minimum_size_changed.connect(_fit_grt_drawer)
 	_grt_scroll.add_child(_grt_drawer, true)
+	# The whole band is the click target, lines and all; it brightens on hover.
+	handle.mouse_filter = Control.MOUSE_FILTER_STOP
+	handle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	handle.tooltip_text = "GRT Settings: the overlay's own options, the scene view and the scopes."
+	handle.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed \
+				and event.button_index == MOUSE_BUTTON_LEFT:
+			_toggle_grt_drawer()
+			handle.accept_event())
 	_grt_chevron = named(Button.new(), "GRT Settings Expand")
 	_grt_chevron.flat = true
 	_grt_chevron.focus_mode = Control.FOCUS_NONE
+	_grt_chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The band takes the clicks.
 	_grt_chevron.text = "▼"
-	_grt_chevron.tooltip_text = "GRT Settings: the overlay's own options, the scene view and the scopes."
 	_grt_chevron.add_theme_font_size_override("font_size", 12)
 	_grt_chevron.custom_minimum_size.x = 56.0
-	_grt_chevron.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.75))
-	_grt_chevron.add_theme_color_override("font_hover_color", Color.WHITE)
-	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.12), 6.0)
-	hover.content_margin_top = 0.0
-	hover.content_margin_bottom = 0.0
-	var plain := StyleBoxEmpty.new()
-	_grt_chevron.add_theme_stylebox_override("normal", plain)
-	_grt_chevron.add_theme_stylebox_override("hover", hover)
-	_grt_chevron.add_theme_stylebox_override("pressed", hover)
-	_grt_chevron.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	_grt_chevron.pressed.connect(func() -> void:
-		_grt_scroll.visible = not _grt_scroll.visible
-		_grt_chevron.text = "▲" if _grt_scroll.visible else "▼"
-		_fit_grt_drawer())
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		_grt_chevron.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_grt_chevron.pressed.connect(_toggle_grt_drawer)
+	var lines: Array[HSeparator] = []
 	for side: int in 2:
 		var line: HSeparator = named(HSeparator.new(), "GRT Settings Handle")
-		line.modulate = Color(1.0, 1.0, 1.0, 0.35)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		handle.add_child(line, true)
+		lines.append(line)
 		if side == 0:
 			handle.add_child(_grt_chevron, true)
+	var highlight: Callable = func(on: bool) -> void:
+		for line: HSeparator in lines:
+			line.modulate = Color(1.0, 1.0, 1.0, 0.7 if on else 0.35)
+		_grt_chevron.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0 if on else 0.75))
+	highlight.call(false)
+	handle.mouse_entered.connect(highlight.bind(true))
+	handle.mouse_exited.connect(highlight.bind(false))
+
+
+## Opens or closes the GRT Settings drawer.
+func _toggle_grt_drawer() -> void:
+	_grt_scroll.visible = not _grt_scroll.visible
+	_grt_chevron.text = "▲" if _grt_scroll.visible else "▼"
+	_fit_grt_drawer()
 
 
 ## Sizes the open drawer to its content, at most half the screen.

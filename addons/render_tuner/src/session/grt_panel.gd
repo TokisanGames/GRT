@@ -75,6 +75,11 @@ var _sections_parent: VBoxContainer
 ## The GRT Settings section at the top: its session options (filled by
 ## setup_tuner()) above the Scene and Scopes groups.
 var _grt_options: VBoxContainer
+## GRT's own settings: a drawer in the title bar under the chevron line that
+## opens and closes it.
+var _grt_scroll: ScrollContainer
+var _grt_drawer: PanelContainer
+var _grt_chevron: Button
 var _scopes_box: VBoxContainer
 var _toggle_checks: Dictionary = {}  # "textures"/"lighting"/"sky" -> CheckButton
 ## Refresh closures for the schema rows: {widget: Control, refresh: Callable}.
@@ -156,9 +161,7 @@ func _ready() -> void:
 	_session_bar = named(HBoxContainer.new(), "Session")
 	_session_bar.add_theme_constant_override("separation", 4)
 	frame.add_child(_session_bar, true)
-	var title_rule: HSeparator = named(HSeparator.new(), "Title")
-	title_rule.modulate = Color(1.0, 1.0, 1.0, 0.35)
-	frame.add_child(title_rule, true)
+	_build_grt_drawer(frame)
 
 	var scroll: ScrollContainer = named(ScrollContainer.new(), "Panel")
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -484,16 +487,16 @@ func _build_layer_controls() -> void:
 	refresh_layers()
 
 
-## The comparison's slots 1-0, under the session bar while sections are
+## The comparison's slots 1-0, under the GRT Settings chevron while sections are
 ## compared. A click on an empty slot saves the compared sections into it, on
 ## a filled one loads it; Ctrl+click overwrites, Alt+click erases. Each slot shows the GPU time
 ## measured while it was on screen.
 func _build_compare_bar() -> void:
 	_compare_bar = named(PanelContainer.new(), "Compare")
 	_compare_bar.add_theme_stylebox_override("panel", _section_style())
-	var frame: Node = _session_bar.get_parent()
+	var frame: Node = _grt_scroll.get_parent()
 	frame.add_child(_compare_bar, true)
-	frame.move_child(_compare_bar, _session_bar.get_index() + 1)
+	frame.move_child(_compare_bar, _grt_scroll.get_index() + 1)
 	var box: VBoxContainer = named(VBoxContainer.new(), "Compare")
 	box.add_theme_constant_override("separation", 2)
 	_compare_bar.add_child(box, true)
@@ -1610,8 +1613,64 @@ func _on_effects_restored() -> void:
 ## The GRT Settings section at the top of the panel: the session options,
 ## then the Scene group (view toggles, debug views, camera and sun) and the
 ## Scopes group, set off from the tuning sections by a line.
+## The chevron line (------v------) and the GRT Settings drawer it opens
+## under it; the line stays put, so the same click closes it again. The
+## drawer scrolls on its own once it would take over half the screen.
+func _build_grt_drawer(frame: VBoxContainer) -> void:
+	var handle: HBoxContainer = named(HBoxContainer.new(), "GRT Settings Handle")
+	handle.add_theme_constant_override("separation", 6)
+	frame.add_child(handle, true)
+	_grt_scroll = named(ScrollContainer.new(), "GRT Settings")
+	_grt_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_grt_scroll.visible = false
+	frame.add_child(_grt_scroll, true)
+	_grt_drawer = named(PanelContainer.new(), "GRT Settings")
+	_grt_drawer.add_theme_stylebox_override("panel", _section_style())
+	_grt_drawer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grt_drawer.minimum_size_changed.connect(_fit_grt_drawer)
+	_grt_scroll.add_child(_grt_drawer, true)
+	_grt_chevron = named(Button.new(), "GRT Settings Expand")
+	_grt_chevron.flat = true
+	_grt_chevron.focus_mode = Control.FOCUS_NONE
+	_grt_chevron.text = "▼"
+	_grt_chevron.tooltip_text = "GRT Settings: the overlay's own options, the scene view and the scopes."
+	_grt_chevron.add_theme_font_size_override("font_size", 12)
+	_grt_chevron.custom_minimum_size.x = 56.0
+	_grt_chevron.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.75))
+	_grt_chevron.add_theme_color_override("font_hover_color", Color.WHITE)
+	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.12), 6.0)
+	hover.content_margin_top = 0.0
+	hover.content_margin_bottom = 0.0
+	var plain := StyleBoxEmpty.new()
+	_grt_chevron.add_theme_stylebox_override("normal", plain)
+	_grt_chevron.add_theme_stylebox_override("hover", hover)
+	_grt_chevron.add_theme_stylebox_override("pressed", hover)
+	_grt_chevron.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	_grt_chevron.pressed.connect(func() -> void:
+		_grt_scroll.visible = not _grt_scroll.visible
+		_grt_chevron.text = "▲" if _grt_scroll.visible else "▼"
+		_fit_grt_drawer())
+	for side: int in 2:
+		var line: HSeparator = named(HSeparator.new(), "GRT Settings Handle")
+		line.modulate = Color(1.0, 1.0, 1.0, 0.35)
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		handle.add_child(line, true)
+		if side == 0:
+			handle.add_child(_grt_chevron, true)
+
+
+## Sizes the open drawer to its content, at most half the screen.
+func _fit_grt_drawer() -> void:
+	if _grt_scroll == null or not _grt_scroll.visible or not is_inside_tree():
+		return
+	var cap: float = get_viewport_rect().size.y * 0.5
+	_grt_scroll.custom_minimum_size.y = minf(_grt_drawer.get_combined_minimum_size().y, cap)
+
+
 func _build_grt_settings() -> void:
-	var content: VBoxContainer = _collapsible("GRT Settings", true)
+	var content: VBoxContainer = named(VBoxContainer.new(), "GRT Settings")
+	content.add_theme_constant_override("separation", 4)
+	_grt_drawer.add_child(content, true)
 	_grt_options = named(VBoxContainer.new(), "GRT Options")
 	_grt_options.add_theme_constant_override("separation", 4)
 	content.add_child(_grt_options, true)
@@ -1627,7 +1686,6 @@ func _build_grt_settings() -> void:
 	scene_content.add_child(_light_box, true)
 	_build_light_controls(_light_box)
 	_scopes_box = _group(content, "Scopes")
-	_add_separator()
 
 
 ## The debug views (Viewport debug draw and any other DEBUG_SECTION rows),

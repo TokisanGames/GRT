@@ -106,7 +106,7 @@ func _build_menu() -> void:
 	_menu.tooltip_text = "Godot Render Tuner"
 	var popup: PopupMenu = _menu.get_popup()
 	popup.hide_on_checkable_item_selection = false
-	popup.add_check_item("Load environment settings at start", Item.APPLY_AT_START)
+	popup.add_check_item("Load environment at start", Item.APPLY_AT_START)
 	popup.set_item_tooltip(popup.get_item_index(Item.APPLY_AT_START),
 			"Apply grt_config.ini when the game starts and when scenes change.")
 	popup.add_check_item("Export GRT", Item.EXPORT)
@@ -114,7 +114,7 @@ func _build_menu() -> void:
 			"Allow the overlay hotkey in exported builds. Off for shipping.")
 	popup.add_item("Change overlay hotkey...", Item.HOTKEY)
 	popup.add_separator("Scopes")
-	popup.add_check_item("Show scopes", Item.SCOPES)
+	popup.add_check_item("Show video scopes", Item.SCOPES)
 	popup.set_item_tooltip(popup.get_item_index(Item.SCOPES),
 			"Show the scopes checked below at the bottom of the 3D view.")
 	for i: int in GRTScopes.IDS.size():

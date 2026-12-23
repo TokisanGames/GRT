@@ -45,9 +45,9 @@ var camera: GRTFlyCamera
 var panel: GRTPanel
 var hud: GRTHud
 var scopes: GRTScopes
-## What the session shows; F12 cycles through them. The video scopes that are
-## on show with the panel and with HUD_SCOPES.
-enum View { PANEL, HUD_SCOPES, HUD, HIDDEN }
+## What the session shows; F12 or X cycles through them. The video scopes and
+## zebra stripes are not part of it: they show in every view while they are on.
+enum View { PANEL, HUD, HIDDEN }
 var view: View = View.PANEL
 var _mouse_captured: bool = false
 var _save_queued: bool = false
@@ -349,18 +349,13 @@ func set_view(next: View) -> void:
 	else:
 		hud.float_corner(_ui_layer)
 	if scopes != null:
-		scopes.visible = view == View.PANEL or view == View.HUD_SCOPES
 		# Centered in the view the panel leaves free.
 		scopes.offset_right = panel.offset_left if view == View.PANEL else 0.0
 
 
-## The next view for F12. HUD_SCOPES is skipped while no scope is shown and
-## the zebra stripes are off.
+## The next view for F12 or X: panel, HUD, nothing.
 func next_view() -> View:
-	var next: View = ((view + 1) % View.size()) as View
-	if next == View.HUD_SCOPES and (scopes == null or not scopes.has_content()):
-		next = View.HUD
-	return next
+	return ((view + 1) % View.size()) as View
 
 
 func _apply_scope_prefs() -> void:

@@ -68,7 +68,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 
 | Key | Action |
 | --- | --- |
-| `F12` / `X` | Change between Overlay Panel, HUD + scopes (if any are on), FPS/GPU HUD, Hidden |
+| `F12` / `X` | Change between Overlay Panel, FPS/GPU HUD, Hidden |
 | `F11` | Toggle full screen |
 | `Esc` | Toggle mouse capture |
 | LMB | Capture mouse |

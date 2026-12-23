@@ -298,7 +298,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 
 	# The session options open the GRT Settings group, above Scene and Scopes.
 	var settings_content: VBoxContainer = _grt_options
-	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment settings at start",
+	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
 	apply_check.tooltip_text = "Off: grt_config.ini is not applied on boot or " \
@@ -336,8 +336,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 		var scope_check: CheckButton = _toggle_row(settings_content, GRTScopes.LABELS[id] + " scope",
 			func() -> bool: return bool(_prefs.get_value(key, false)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
-		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, " \
-				+ "with the panel and in the HUD + scopes view (F12 or X)."
+		scope_check.tooltip_text = "Shows this video scope at the bottom of the view, in every view."
 	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
@@ -350,7 +349,7 @@ func setup_tuner(tuner: GRTTuner) -> void:
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
-	keys.text = ("(%s) close · (F12 or X) panel / HUD + scopes / HUD / hidden · (V)ideo scopes · (R)eset pose · "
+	keys.text = ("(%s) close · (F12 or X) panel / HUD / hidden · (V)ideo scopes · (R)eset pose · "
 			+ "(1-0) compare slot · (Tab/Shift+Tab) next/previous slot · "
 			+ "Ctrl+S save · Ctrl+Z undo · "
 			+ "Ctrl+Shift+Z redo · Esc mouse") % _prefs.hotkey_label()

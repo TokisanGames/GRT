@@ -67,6 +67,8 @@ buffer; Compatibility cannot run compositor effects.
   default lives at `shared/white.png`. This repository adds the schema/UI
   methods, the shader-global registration and the main-thread publishing
   described above.
+- **Small views:** views under 16 pixels on a side, too small for the depth
+  MIP chain, get no AO.
 
 ## Shared Godot limits
 

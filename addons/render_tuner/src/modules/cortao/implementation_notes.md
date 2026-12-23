@@ -125,6 +125,8 @@ query OPTIONS14, so the failure would surface at pipeline creation.
 - **Godot wrapper:** view-space convention matches CORTAO (-Z forward), sky
   handling, reverse-Z remapping, imported permutations, shared-texture
   publishing and the `intensity` exponent are integration choices.
+- **Small views:** views under 16 pixels on a side, too small for the MIP
+  chain, get no AO.
 - **"v1" is the port's scope label**, not an upstream version number. Upstream
   is v1.0.3; there is no "v2" being withheld.
 

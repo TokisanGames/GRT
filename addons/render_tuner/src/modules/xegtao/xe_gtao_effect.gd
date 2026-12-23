@@ -175,8 +175,9 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if buffers == null or scene_data == null:
 		return
 	var size: Vector2i = buffers.get_internal_size()
-	# The prepass normals only exist in Forward+.
-	if size.x < 2 or size.y < 2 or not buffers.has_texture(&"forward_clustered", &"normal_roughness"):
+	# Smaller views can't hold the depth MIP chain; the prepass normals only
+	# exist in Forward+.
+	if mini(size.x, size.y) < 1 << (DEPTH_MIP_LEVELS - 1) or not buffers.has_texture(&"forward_clustered", &"normal_roughness"):
 		return
 	_ensure_textures(buffers, size)
 	if apply_mode == ApplyMode.MATERIALS:

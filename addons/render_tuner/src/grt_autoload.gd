@@ -52,6 +52,8 @@ var tuner: GRTTuner
 ## The root window, cached for the per-node event filter.
 var _root: Window
 var _apply_scheduled: bool = false
+## The camera the game's viewport rendered with last frame (see _process).
+var _watched_camera: Camera3D
 ## The config section apply_scene() named for its level ("" = derive it from
 ## the level's scene file path).
 var _scene_id: String = ""
@@ -160,6 +162,27 @@ func _on_node_added(node: Node) -> void:
 			return
 	if node.get_parent() == _root:
 		_schedule_apply()
+
+
+## A game that makes another camera current (a camera tour, a cutscene) sends
+## no tree event, so this looks once a frame (one call) at the camera the game
+## view renders with. On a change the effects and camera settings move onto
+## it; under a session, the session re-resolves its view.
+func _process(_delta: float) -> void:
+	if scene == null or scene.viewport == null or not is_instance_valid(scene.viewport):
+		return
+	var live: Camera3D = scene.viewport.get_camera_3d()
+	if live == _watched_camera:
+		return
+	_watched_camera = live
+	var resolved: Camera3D = scene.camera if is_instance_valid(scene.camera) else null
+	if live == resolved:
+		return
+	if tuner != null:
+		if is_instance_valid(tuner) and tuner.is_inside_tree():
+			tuner.refresh_from_tree()
+	else:
+		retarget()
 
 
 ## A host freeing its WorldEnvironment (rebuilding lighting, leaving a scene)

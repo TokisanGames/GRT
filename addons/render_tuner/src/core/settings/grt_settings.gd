@@ -284,8 +284,12 @@ func get_schema(section: String) -> Array:
 	return provider.schema if provider != null else []
 
 
+## A display section's name, or `section` itself when there is none.
 func section_title(section: String) -> String:
-	return catalog.section_title(section)
+	for meta: Dictionary in sections():
+		if meta["id"] == section:
+			return meta["name"]
+	return section
 
 
 ## True when the section's provider has a live engine target to read and

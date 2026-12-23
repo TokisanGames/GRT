@@ -43,6 +43,18 @@ func has_target() -> bool:
 	return true
 
 
+## The FPS cap is Engine.max_fps; vsync is documented as its project
+## setting, with its options on DisplayServer's enum.
+func doc_ref(key: String) -> Dictionary:
+	match key:
+		"max_fps":
+			return {"class": "Engine", "member": "max_fps"}
+		"vsync_mode":
+			return {"class": "ProjectSettings", "member": "display/window/vsync/vsync_mode",
+				"call": "DisplayServer.window_set_vsync_mode", "enum": "DisplayServer.VSyncMode"}
+	return {}
+
+
 func get_live(key: String) -> Variant:
 	match key:
 		"max_fps":

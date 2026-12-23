@@ -44,6 +44,15 @@ func has_target() -> bool:
 	return module != null and is_instance_valid(module)
 
 
+## The module's script class; its `##` comments describe the settings.
+func doc_ref(key: String) -> Dictionary:
+	if not has_key(key) or not has_target():
+		return {}
+	var script: Script = module.get_script() as Script
+	return {"class": GRTDocs.script_class_name(script, effect_title), "member": key,
+		"script": script}
+
+
 func get_live(key: String) -> Variant:
 	if not has_target():
 		return null

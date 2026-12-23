@@ -54,7 +54,11 @@ var max_slope_compensation: float = 4.0
 var backface_threshold: float = 0.5
 ## Extra slope compensation for backface occluders.
 var backface_boost: float = 0.0
+## How strongly the denoise filter ignores neighbours at another depth:
+## higher keeps occlusion from bleeding across depth edges, lower blurs more.
 var filter_depth_sensitivity: float = 512.0
+## How strongly the denoise filter ignores neighbours facing another way:
+## higher keeps creases sharp, lower blurs more.
 var filter_normal_sensitivity: float = 128.0
 ## Exponent applied to the occlusion; 1.0 is physically based.
 var intensity: float = 1.0

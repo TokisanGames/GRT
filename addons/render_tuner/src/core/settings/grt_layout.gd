@@ -12,7 +12,8 @@ extends RefCounted
 
 ## The display sections in rendering-pipeline order, top to bottom: id ->
 ## name and priority. Render resolution first, then the scene content (detail,
-## lights, shadows, Sky3D), then the lighting built on it (ambient, GI, probes),
+## lights, shadows, Sky3D, background), then the lighting built on it (ambient,
+## GI, probes),
 ## the screen-space passes (GI, AO, reflections), effects (fog, the camera's
 ## depth of field and exposure, glow), the final color (tonemap, adjustments)
 ## and last
@@ -27,34 +28,33 @@ const SECTIONS: Dictionary = {
 	"light": {"name": "Lighting", "priority": 2, "requires": "light"},
 	"shadows": {"name": "Shadows", "priority": 3},
 	"sky3d": {"name": "Sky3D", "priority": 4},
-	"ambient": {"name": "Ambient light", "priority": 5},
-	"gi": {"name": "Global Illumination", "priority": 6},
-	"voxelgi": {"name": "VoxelGI", "priority": 7, "requires": "voxel_gi"},
-	"reflection_probes": {"name": "Reflection probes", "priority": 8,
+	"background": {"name": "Background & sky", "priority": 5},
+	"ambient": {"name": "Ambient light", "priority": 6},
+	"gi": {"name": "Global Illumination", "priority": 7, "family": "gi"},
+	"voxelgi": {"name": "VoxelGI", "priority": 8, "requires": "voxel_gi"},
+	# Sky and probe reflection quality (project settings), with or without
+	# a probe in the scene.
+	"reflections": {"name": "Reflections", "priority": 9},
+	"reflection_probes": {"name": "Reflection probes", "priority": 10,
 		"requires": "reflection_probe"},
-	"ao": {"name": "Ambient Occlusion", "priority": 9},
-	"ssr": {"name": "Screen-space reflections", "priority": 10},
-	"fog": {"name": "Fog", "priority": 11},
-	"volumetric_fog": {"name": "Volumetric fog", "priority": 12},
-	"camera": {"name": "Camera", "priority": 13},
-	"glow": {"name": "Glow", "priority": 14},
-	"tonemap": {"name": "Tonemap", "priority": 16},
-	"adjust": {"name": "Color adjustments", "priority": 17},
-	"aa": {"name": "Anti-aliasing", "priority": 18},
+	"ao": {"name": "Ambient Occlusion", "priority": 11, "family": "ao"},
+	"ssr": {"name": "SS Reflections", "priority": 12},
+	"fog": {"name": "Fog", "priority": 13},
+	"volumetric_fog": {"name": "Volumetric fog", "priority": 14},
+	"camera": {"name": "Camera", "priority": 15},
+	"glow": {"name": "Glow", "priority": 16},
+	"tonemap": {"name": "Tonemap", "priority": 17},
+	"adjust": {"name": "Color adjustments", "priority": 18},
+	"aa": {"name": "Anti-aliasing", "priority": 19},
+	# Shown in the panel's Scene subsection, not as a section.
+	"debug": {"name": "Debug", "priority": 20},
+	# Settings no route places: a new engine's, until GRTRoutes routes them.
+	"other": {"name": "Other", "priority": 21},
 }
 
-## Rows never shown. Settings that only matter with physical light units,
-## baking, or features GRT does not drive.
-const HIDDEN: Array = [
-	"light/light_intensity_lumens",
-	"light/light_intensity_lux",
-	"light/light_temperature",
-	"light/light_negative",
-	"light/light_bake_mode",
-	"light/shadow_reverse_cull_face",
-	"light/shadow_transmittance_bias",
-	"environment/glow_map_strength",
-]
+## Rows never shown ("source/key"). Most hiding is GRTRoutes' blocklist; this
+## is for a project's own layout layer.
+const HIDDEN: Array = []
 
 ## Label overrides: "source/key" -> label.
 const LABELS: Dictionary = {}
@@ -68,33 +68,10 @@ const ORDER: Dictionary = {
 	"performance": ["engine/vsync_mode", "engine/max_fps"],
 }
 
-## Row groups per section, drawn with a thin line between them: each group
-## lists its rows in order. Rows no group lists follow, as one more group.
-const GROUPS: Dictionary = {
-	"shadows": [
-		# The sun.
-		["light/shadow_enabled", "light/shadow_bias", "light/shadow_normal_bias",
-			"light/shadow_opacity", "light/shadow_blur", "light/directional_shadow_mode",
-			"light/directional_shadow_split_1", "light/directional_shadow_split_2",
-			"light/directional_shadow_split_3", "light/directional_shadow_blend_splits",
-			"light/directional_shadow_fade_start", "light/directional_shadow_max_distance",
-			"light/directional_shadow_pancake_size", "rendering/directional_shadow_size",
-			"rendering/directional_shadow_16_bits", "rendering/directional_soft_shadow_quality"],
-		# Omni and spot lights.
-		["viewport/positional_shadow_atlas_size", "viewport/positional_shadow_atlas_16_bits",
-			"rendering/positional_soft_shadow_quality"],
-		# Contact shadows (Godot 4.8+): the sun's switch and the project's settings.
-		["light/shadow_contact_shadows_allow", "light/shadow_contact_shadows_blur",
-			"rendering/contact_shadow_length", "rendering/contact_shadow_surface_thickness"],
-		["project/rendering/lights_and_shadows/multi_bounce_occlusion/enabled"],
-	],
-}
-
-
 ## The built-in layer as a dictionary (the shape the ini layer uses).
 static func defaults() -> Dictionary:
 	return {"hidden": HIDDEN, "labels": LABELS, "move": MOVE, "order": ORDER,
-		"groups": GROUPS}
+		"groups": GRTRoutes.GROUP_ORDER}
 
 
 ## `over` merged onto `base`: hidden lists combine, other entries of `over`
@@ -117,13 +94,16 @@ static func merge(base: Dictionary, over: Dictionary) -> Dictionary:
 
 
 ## Applies `layout` to the generated rows: section id -> Array of rows (each
-## with "source" and "key"). Returns the display view in the same shape; the
-## input is not modified. Rows of a grouped section carry "group" (its index).
+## with "source", "key" and "group"). Returns the display view in the same
+## shape; the input is not modified. Rows sharing a group sit together: the
+## groups "groups" lists for the section first, in its order, then the rest in
+## the order they were found.
 static func apply(layout: Dictionary, rows_by_section: Dictionary) -> Dictionary:
 	var hidden: Array = layout.get("hidden", [])
 	var labels: Dictionary = layout.get("labels", {})
 	var move: Dictionary = layout.get("move", {})
 	var order: Dictionary = layout.get("order", {})
+	var groups: Dictionary = layout.get("groups", {})
 	var out: Dictionary = {}
 	for section_id: String in rows_by_section:
 		out[section_id] = []
@@ -141,33 +121,29 @@ static func apply(layout: Dictionary, rows_by_section: Dictionary) -> Dictionary
 			if not out.has(target):
 				target = section_id
 			out[target].append(view)
+	for section_id: String in out:
+		out[section_id] = _grouped(out[section_id], groups.get(section_id, []))
 	for section_id: String in order:
 		if out.has(section_id):
 			out[section_id] = _ordered(out[section_id], order[section_id])
-	var groups: Dictionary = layout.get("groups", {})
-	for section_id: String in groups:
-		if out.has(section_id):
-			out[section_id] = _grouped(out[section_id], groups[section_id])
 	return out
 
 
-## `rows` in the order `groups` lists them, each tagged with its group index;
-## unlisted rows follow as one last group.
-static func _grouped(rows: Array, groups: Array) -> Array:
+## `rows` gathered by their "group": the `first` groups in that order, then
+## the others in the order they appear. Rows keep their order within a group.
+static func _grouped(rows: Array, first: Array) -> Array:
+	var names: Array = first.duplicate()
+	var by_group: Dictionary = {}
+	for row: Dictionary in rows:
+		var group: String = str(row.get("group", ""))
+		if not by_group.has(group):
+			by_group[group] = []
+			if not names.has(group):
+				names.append(group)
+		by_group[group].append(row)
 	var out: Array = []
-	var rest: Array = rows.duplicate()
-	for index: int in groups.size():
-		for row: Dictionary in _ordered(rest, groups[index]).slice(0, groups[index].size()):
-			if not groups[index].has("%s/%s" % [row["source"], row["key"]]):
-				break
-			var view: Dictionary = row.duplicate()
-			view["group"] = index
-			out.append(view)
-			rest.erase(row)
-	for row: Dictionary in rest:
-		var view: Dictionary = row.duplicate()
-		view["group"] = groups.size()
-		out.append(view)
+	for group: Variant in names:
+		out.append_array(by_group.get(group, []))
 	return out
 
 

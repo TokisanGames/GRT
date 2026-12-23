@@ -44,9 +44,11 @@ src/
       grt_group_provider.gd        GRTGroupProvider: one setting written to many objects (camera attributes, VoxelGI, reflection probe)
       grt_rendering_server.gd      GRTRenderingServer: RenderingServer settings
       grt_engine_settings.gd       GRTEngineSettings: FPS cap and vsync
-      grt_project_settings.gd      GRTProjectSettings: project settings that need a restart
+      grt_project_settings.gd      GRTProjectSettings: rendering project settings
       grt_integration_provider.gd  GRTIntegrationProvider: settings of another plugin's node
-      grt_layout.gd                GRTLayout: section order, hidden rows, renamed rows
+      grt_routes.gd                GRTRoutes: which section shows each setting, and the blocklist
+      grt_docs.gd                  GRTDocs: tooltip text from the editor's cached class reference
+      grt_layout.gd                GRTLayout: section order, and a project's own hidden/renamed rows
       grt_prefs.gd                 GRTPrefs: GRT's own preferences (hotkey, save on/off, scopes)
 
   session/                         Exists only while the overlay is open
@@ -114,16 +116,17 @@ Rows are not written by hand. Each provider class knows how to enumerate the set
 
 | Provider | Settings | How rows are found |
 | --- | --- | --- |
-| `GRTPropertyEnum` | Environment, Viewport, sun | Godot's property list for that class |
+| `GRTPropertyEnum` | Environment, Viewport, sun | Godot's property list for that class, with its Inspector groups |
 | `GRTGroupProvider` | Camera attributes, VoxelGI, reflection probes | Property list; writes go to every object |
 | `GRTEngineSettings` | FPS cap, vsync | Fixed list |
 | `GRTRenderingServer` | RenderingServer | A table of setters (no getters, values start from project settings) |
-| `GRTProjectSettings` | Project settings | Fixed list; restart required (if not available elsewhere) |
+| `GRTProjectSettings` | Project settings | Every `rendering/` setting the engine defines, unless another provider shows it |
 | `GRTModuleEffectProvider` | Custom modules (AO, GI) | The module's `get_schema()` |
 | `GRTIntegrationProvider` | Other plugins (Sky3D) | The node's property list, filtered by a spec |
 
-Each provider sends its rows to a topic section (shadows, fog, AO...). `GRTSettingsCatalog` merges them, and `grt_layout.gd` sets the section order
-and hides or renames rows that need it. The panel draws whatever the catalog has, so adding a setting never needs panel code.
+`grt_routes.gd` sends each setting to a topic section (shadows, fog, AO...) by matching patterns against its Inspector group or project setting path, and blocks
+the ones that don't affect the 3D image (2D, drivers, imports). A setting no pattern matches lands in Other, so a new engine's settings still show up.
+`GRTSettingsCatalog` merges the rows, and `grt_layout.gd` sets the section order. The panel draws whatever the catalog has, so adding a setting never needs panel code.
 
 `GRTSettings` is the single entry point: `get_value`, `set_value`, `reset` and `clear` by section and key. Each provider remembers the value it found at start, so a reset returns to the game's value, not Godot's default.
 
@@ -242,6 +245,6 @@ Scopes show the brightness and color of every pixel as graphs, so you can judge 
 - **Vectorscope** - hue as the angle and saturation as the distance from the center. The boxes are where pure color bars land. S is the skin tone line.
 - **Histogram** - how many pixels have each brightness, black on the left, white on the right.
 
-They measure the final image, after tonemapping, so 100 is the brightest the screen shows: a pile at 100 is clipped detail, and the 100 line turns red. A color correction LUT can lower that ceiling (many LUTs map white to 252, not 255), so GRT reads the LUT and treats its white as the clipping point. Zebra stripes, like on a camera, mark the clipped areas right on the view. Turn them on in the GRT menu above the 3D view, or under Settings in the overlay. Both write the same settings in `[global]`, and F12 adds a HUD + scopes view.
+They measure the final image, after tonemapping, so 100 is the brightest the screen shows: a pile at 100 is clipped detail, and the 100 line turns red. A color correction LUT can lower that ceiling (many LUTs map white to 252, not 255), so GRT reads the LUT and treats its white as the clipping point. Zebra stripes, like on a camera, mark the clipped areas right on the view. Turn them on in the GRT menu above the 3D view, or under GRT Settings > Scopes in the overlay. Both write the same settings in `[global]`, and F12 adds a HUD + scopes view.
 
 Each frame, a compute shader counts the pixels into bins and a second one draws the traces into textures. That runs only while a scope is shown, and the scopes always show the frame before.

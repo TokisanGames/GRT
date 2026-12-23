@@ -55,8 +55,12 @@ var _clear_all_dialog: ConfirmationDialog
 var _tuner: GRTTuner
 var _hotkey_button: Button
 ## Container the tuning sections are built into: `_box` itself, or the
-## content of the top-level "Settings" collapsible while it is being filled.
+## content of a collapsible while it is being filled.
 var _sections_parent: VBoxContainer
+## The GRT Settings section at the top: its session options (filled by
+## setup_tuner()) above the Scene and Scopes groups.
+var _grt_options: VBoxContainer
+var _scopes_box: VBoxContainer
 var _toggle_checks: Dictionary = {}  # "textures"/"lighting"/"sky" -> CheckButton
 ## Refresh closures for the schema rows: {widget: Control, refresh: Callable}.
 ## Called (with stale entries pruned) whenever restored state arrives, so
@@ -90,6 +94,13 @@ const _TYPE_SUFFIX: Dictionary = {
 
 ## Font size of the selector buttons (mode strips and tabs).
 const SELECTOR_FONT_SIZE: int = 13
+## Marks the label of a setting read only at startup; the legend under the
+## sections says what it means.
+const RESTART_MARK: String = "*"
+const RESTART_TEXT: String = "Project setting: saved to project.godot and applied on the next engine restart."
+## The settings section whose rows (the debug views) render in the Scene
+## subsection, beside the texture / lighting / sky / color toggles.
+const DEBUG_SECTION: String = "debug"
 
 
 func _ready() -> void:
@@ -180,32 +191,26 @@ func setup(effects: GRTEffects, toggles: GRTSceneToggles, camera: Camera3D,
 	_settings.state_restored.connect(_refresh_rows)
 	_settings.settings_changed.connect(_update_row_states)
 
-	_add_separator()
-	var scene_content: VBoxContainer = _collapsible("Scene", true)
-	_scene_box = named(VBoxContainer.new(), "SceneToggles")
-	_scene_box.add_theme_constant_override("separation", 4)
-	_build_scene_toggles()
-	scene_content.add_child(_scene_box, true)
-	_build_camera_controls(scene_content)
-	_light_box = named(VBoxContainer.new(), "Sun")
-	_light_box.add_theme_constant_override("separation", 4)
-	scene_content.add_child(_light_box, true)
-	_build_light_controls(_light_box)
+	_build_grt_settings()
 	# The schema sections, in registry priority order — all collapsed at
 	# startup; the operator opens what they need. This panel has no idea what
 	# any section contains.
 	_persistent_rows = true
+	var first: bool = true
 	for meta: Dictionary in _settings.sections():
-		if not _settings.section_available(meta["id"]):
+		if meta["id"] == DEBUG_SECTION or not _settings.section_available(meta["id"]):
 			continue
-		_add_separator()
+		if not first:
+			_add_separator()
+		first = false
 		var box: VBoxContainer = _collapsible(meta["name"], true)
-		_section_headers[meta["id"]] = {"header": box.get_parent().get_child(0), "meta": meta}
+		_section_headers[meta["id"]] = {"header": box.get_meta("header"), "meta": meta}
 		if not meta["family"].is_empty():
 			_build_family_section(box, meta)
 		else:
 			_build_section(box, meta)
 	_persistent_rows = false
+	_build_restart_legend()
 	_build_module_note()
 	_update_section_headers()
 
@@ -228,12 +233,8 @@ func setup_tuner(tuner: GRTTuner) -> void:
 			refresh_hotkey_label()
 	)
 
-	var tuner_box: VBoxContainer = named(VBoxContainer.new(), "Tuner")
-	# The session options live in their own collapsible "Settings" group at
-	# the top of the panel (collapsed by default).
-	_sections_parent = tuner_box
-	var settings_content: VBoxContainer = _collapsible("Settings", true)
-	_sections_parent = settings_content
+	# The session options open the GRT Settings group, above Scene and Scopes.
+	var settings_content: VBoxContainer = _grt_options
 	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment settings at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
@@ -254,12 +255,15 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	hotkey_row.add_theme_constant_override("separation", 8)
 	var hotkey_label: Label = named(Label.new(), "OverlayHotkey")
 	hotkey_label.text = "Overlay hotkey"
+	hotkey_label.add_theme_font_size_override("font_size", 12)
+	_hotkey_button.add_theme_font_size_override("font_size", 12)
 	hotkey_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hotkey_row.add_child(hotkey_label, true)
 	_hotkey_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hotkey_row.add_child(_hotkey_button, true)
 	settings_content.add_child(hotkey_row, true)
 	refresh_hotkey_label()
+	settings_content = _scopes_box
 	var scopes_check: CheckButton = _toggle_row(settings_content, "Show scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", true)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
@@ -278,8 +282,6 @@ func setup_tuner(tuner: GRTTuner) -> void:
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
 			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false))))
-	_sections_parent = _box
-	add_extra_control(tuner_box)
 
 	# Keyboard commands, at the bottom of the panel.
 	var keys: Label = named(Label.new(), "KeyCommands")
@@ -464,8 +466,9 @@ func add_extra_control(control: Control) -> void:
 
 
 ## Adds a collapsible accordion section: "<Title>SectionVBox" holding a flat
-## header button that toggles the content's visibility and the content box.
-## Returns the content box to fill.
+## header button that toggles the content's visibility and the content box,
+## on a darker panel (SECTION_STYLE) so a section's rows read apart from its
+## header. Returns the content box to fill; its "header" meta is the button.
 func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	var section: VBoxContainer = named(VBoxContainer.new(), title + " Section")
 	section.add_theme_constant_override("separation", 4)
@@ -474,17 +477,62 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	header.flat = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	header.text = ("▸ " if collapsed else "▾ ") + title
+	var frame: PanelContainer = named(PanelContainer.new(), title)
+	frame.add_theme_stylebox_override("panel", _section_style())
 	var content: VBoxContainer = named(VBoxContainer.new(), title)
-	content.visible = not collapsed
 	content.add_theme_constant_override("separation", 4)
+	content.set_meta("header", header)
+	frame.visible = not collapsed
+	content.visible = not collapsed
 	header.pressed.connect(func() -> void:
 		content.visible = not content.visible
+		frame.visible = content.visible
 		header.text = ("▾ " if content.visible else "▸ ") + title
 	)
+	frame.add_child(content, true)
 	section.add_child(header, true)
-	section.add_child(content, true)
+	section.add_child(frame, true)
 	_sections_parent.add_child(section, true)
 	return content
+
+
+## The darker panel under a section's rows.
+static func _section_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.0, 0.0, 0.0, 0.22)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	return style
+
+
+## A framed group of rows inside a section, captioned `title` in small
+## capitals: related rows that belong together but need no collapsing.
+## Returns the box to fill.
+func _group(parent: Container, title: String) -> VBoxContainer:
+	var frame: PanelContainer = named(PanelContainer.new(), title + " Group")
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 1.0, 1.0, 0.03)
+	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 6.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 6.0
+	frame.add_theme_stylebox_override("panel", style)
+	parent.add_child(frame, true)
+	var box: VBoxContainer = named(VBoxContainer.new(), title + " Group")
+	box.add_theme_constant_override("separation", 4)
+	frame.add_child(box, true)
+	var caption: Label = named(Label.new(), title + " Caption")
+	caption.text = title.to_upper()
+	caption.add_theme_font_size_override("font_size", 10)
+	caption.modulate = Color(1.0, 1.0, 1.0, 0.5)
+	box.add_child(caption, true)
+	return box
 
 
 ## Names `node` "<Base><Type>" from free text or a key ("Save scope" ->
@@ -859,39 +907,67 @@ func _visible_rows(meta: Dictionary, scope: String) -> Array:
 	return out
 
 
-## Renders one scope's rows in enumeration order: gate-exempt rows render
-## directly; the gate row starts a gated block that collects every following
-## non-exempt row (collapsing while disabled). So the light section reads
-## "Energy … Specular, [Shadows], Bias …" while SSIL reads "[Enabled], Radius …".
-## Rows tagged with a layout group get a faint line between groups; a group
-## after the gate's opens its own block, still following the gate.
+## Renders one scope's rows in order. A gate row is a switch: the rows
+## "gated_by" it render in blocks shown only while it is on, and gates can
+## nest (a subgroup's switch inside its group's). A gate this list doesn't
+## show gates nothing here. Rows of a new "group" start after a faint line.
 func _render_scope_rows(parent: Container, rows: Array) -> void:
-	var gate: Dictionary = {}
-	var blocks: Array[VBoxContainer] = []
-	var gated: VBoxContainer = null
-	var group: int = -1
+	var gate_rows: Dictionary = {}  # gate id -> gate row
+	var gate_blocks: Dictionary = {}  # gate id -> Array[VBoxContainer]
 	for row: Dictionary in rows:
-		var exempt: bool = bool(row.get("gate_exempt", false))
-		var row_group: int = int(row.get("group", 0))
-		if group != -1 and row_group != group:
-			_add_group_separator(parent)
-			gated = null
+		if bool(row.get("gate", false)):
+			var blocks: Array[VBoxContainer] = []
+			gate_rows[_row_id(row)] = row
+			gate_blocks[_row_id(row)] = blocks
+	# The open blocks, outermost first: [[gate id, block], ...].
+	var open: Array = []
+	var group: String = ""
+	var first: bool = true
+	for row: Dictionary in rows:
+		var row_group: String = str(row.get("group", ""))
+		var new_group: bool = not first and row_group != group
+		first = false
 		group = row_group
-		if gate.is_empty() and bool(row.get("gate", false)):
-			# The gate row opens the gated block that follows it.
-			gate = row
-			gated = _gated_block(gate, blocks)
-			_render_gate(parent, blocks, row)
-			parent.add_child(gated, true)
-			continue
-		if gated == null and not gate.is_empty() and not exempt:
-			gated = _gated_block(gate, blocks)
-			parent.add_child(gated, true)
-		var target: Container = parent if (exempt or gated == null) else gated
-		if not _add_row_entry(target, row):
-			continue
+		if new_group:
+			open.clear()
+		var chain: Array[String] = _gate_chain(row, gate_rows)
+		var keep: int = 0
+		while keep < open.size() and keep < chain.size() and open[keep][0] == chain[keep]:
+			keep += 1
+		open.resize(keep)
+		var target: Container = parent if open.is_empty() else open[-1][1]
+		for index: int in range(keep, chain.size()):
+			var block: VBoxContainer = _gated_block(gate_rows[chain[index]],
+					gate_blocks[chain[index]])
+			target.add_child(block, true)
+			open.append([chain[index], block])
+			target = block
+		if new_group:
+			_add_group_separator(target)
+		var shown: Dictionary = row
 		if row.get("note", "") == "restart":
-			_add_restart_note(target)
+			shown = row.duplicate()
+			shown["label"] = str(row["label"]) + " " + RESTART_MARK
+		if gate_blocks.has(_row_id(row)):
+			_render_gate(target, gate_blocks[_row_id(row)], shown)
+		else:
+			_add_row_entry(target, shown)
+
+
+## "source/key": how gates are named in "gated_by".
+static func _row_id(row: Dictionary) -> String:
+	return "%s/%s" % [row["source"], row["key"]]
+
+
+## The gates a row sits behind, outermost first: its own "gated_by", that
+## gate's, and so on, as far as they are among `gate_rows`.
+static func _gate_chain(row: Dictionary, gate_rows: Dictionary) -> Array[String]:
+	var chain: Array[String] = []
+	var id: String = row.get("gated_by", "")
+	while gate_rows.has(id) and not chain.has(id):
+		chain.push_front(id)
+		id = gate_rows[id].get("gated_by", "")
+	return chain
 
 
 ## A block of rows shown only while `gate` is on, added to `blocks` (every
@@ -916,7 +992,8 @@ func _render_gate(parent: Container, blocks: Array[VBoxContainer], gate: Diction
 		_settings.set_value(source, key, on)
 		for block: VBoxContainer in blocks:
 			block.visible = on)
-	_add_row(parent, gate["label"], check, null, key)
+	var row_box: HBoxContainer = _add_row(parent, gate["label"], check, null, key)
+	_attach_doc(row_box.get_child(0) as Control, source, key)
 	_register_refresher(check, func() -> void:
 		var on: bool = bool(_settings.get_value(source, key))
 		check.set_pressed_no_signal(on)
@@ -982,6 +1059,64 @@ func _track_setting_row(row_box: HBoxContainer, source: String, key: String) -> 
 		"label": row_box.get_child(0) as RichTextLabel}
 	_row_states.append(state)
 	_update_row_state(state)
+	_attach_doc(row_box.get_child(0) as Control, source, key)
+
+
+## Gives a setting row's label a tooltip from the engine's class reference:
+## where the setting lives in the API and its description (GRTDocs). Built
+## the first time the mouse enters the label, after any tooltip the row set
+## ("Click to reset to default"), which stays at the end.
+func _attach_doc(label: Control, source: String, key: String) -> void:
+	GRTDocs.request()
+	if label.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.mouse_entered.connect(func() -> void:
+		if label.has_meta("doc_done"):
+			return
+		label.set_meta("doc_done", true)
+		label.tooltip_text = _doc_tooltip(source, key, label.tooltip_text))
+
+
+## The tooltip for one setting: its API path, its description, what each of
+## its options does, the restart note, then `hint`.
+func _doc_tooltip(source: String, key: String, hint: String) -> String:
+	var provider: GRTSettingsProvider = _settings.catalog.get_provider(source)
+	if provider == null:
+		return hint
+	var ref: Dictionary = provider.doc_ref(key)
+	var entry: Dictionary = provider.schema_entry(key)
+	var parts: PackedStringArray = []
+	var width: int = GRTDocs.WRAP
+	if not ref.is_empty():
+		var cls: String = ref["class"]
+		var member: String = ref["member"]
+		var path: String = ("%s: %s" if cls == "ProjectSettings" else "%s.%s") % [cls, member]
+		if ref.has("call"):
+			path = "%s()\n%s" % [ref["call"], path]
+		parts.append(path)
+		var description: String = GRTDocs.describe(ref)
+		var documented: Dictionary = GRTDocs.enum_values(ref) \
+				if entry.get("type", "") == "enum" else {}
+		var option_lines: PackedStringArray = []
+		var options: Array = entry.get("options", [])
+		var values: Array = entry.get("values", range(options.size()))
+		for i: int in options.size():
+			var text: String = documented.get(str(values[i]), "")
+			if not text.is_empty():
+				option_lines.append("%s: %s" % [options[i], text])
+		width = GRTDocs.width_for(description + "\n".join(option_lines))
+		if not description.is_empty():
+			parts.append(GRTDocs.wrap(description, "", width))
+		var wrapped: PackedStringArray = []
+		for line: String in option_lines:
+			wrapped.append(GRTDocs.wrap(line, "    ", width))
+		if not wrapped.is_empty():
+			parts.append("\n".join(wrapped))
+	if bool(entry.get("restart", false)):
+		parts.append(GRTDocs.wrap(RESTART_MARK + " " + RESTART_TEXT, "", width))
+	if not hint.is_empty():
+		parts.append(hint)
+	return "\n\n".join(parts)
 
 
 func _update_row_states() -> void:
@@ -1170,14 +1305,14 @@ func _add_enum_row(parent: Container, row: Dictionary) -> void:
 		select.select(value_index if value_index >= 0 else 0))
 
 
-## Restart-required entries note (multi-bounce AO and future project rows).
-func _add_restart_note(parent: Container) -> void:
-	var note: Label = named(Label.new(), "Restart Note")
-	note.text = "Project setting: applied on the next engine restart."
+## The legend for RESTART_MARK, under the sections.
+func _build_restart_legend() -> void:
+	var note: Label = named(Label.new(), "Restart Legend")
+	note.text = RESTART_MARK + " " + RESTART_TEXT
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 11)
 	note.modulate = Color(1.0, 1.0, 1.0, 0.6)
-	parent.add_child(note, true)
+	_sections_parent.add_child(note, true)
 
 
 # --- Family selection -------------------------------------------------------
@@ -1234,6 +1369,40 @@ func _on_effects_restored() -> void:
 
 
 # --- Scene / camera / light sections ---------------------------------------
+
+
+## The GRT Settings section at the top of the panel: the session options,
+## then the Scene group (view toggles, debug views, camera and sun) and the
+## Scopes group, set off from the tuning sections by a line.
+func _build_grt_settings() -> void:
+	var content: VBoxContainer = _collapsible("GRT Settings", true)
+	_grt_options = named(VBoxContainer.new(), "GRT Options")
+	_grt_options.add_theme_constant_override("separation", 4)
+	content.add_child(_grt_options, true)
+	var scene_content: VBoxContainer = _group(content, "Scene")
+	_scene_box = named(VBoxContainer.new(), "SceneToggles")
+	_scene_box.add_theme_constant_override("separation", 4)
+	_build_scene_toggles()
+	scene_content.add_child(_scene_box, true)
+	_build_debug_rows(scene_content)
+	_build_camera_controls(scene_content)
+	_light_box = named(VBoxContainer.new(), "Sun")
+	_light_box.add_theme_constant_override("separation", 4)
+	scene_content.add_child(_light_box, true)
+	_build_light_controls(_light_box)
+	_scopes_box = _group(content, "Scopes")
+	_add_separator()
+
+
+## The debug views (Viewport debug draw and any other DEBUG_SECTION rows),
+## under the view toggles.
+func _build_debug_rows(parent: VBoxContainer) -> void:
+	for meta: Dictionary in _settings.sections():
+		if meta["id"] != DEBUG_SECTION or not _settings.section_available(DEBUG_SECTION):
+			continue
+		_persistent_rows = true
+		_build_section(parent, meta)
+		_persistent_rows = false
 
 
 func _build_scene_toggles() -> void:

@@ -369,13 +369,20 @@ func _apply_scope_prefs() -> void:
 		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, false)))
 
 
-## Smaller, tighter tooltip text than the engine default.
+## Smaller, tighter tooltip text than the engine default, on a nearly
+## opaque dark panel so it stays readable over a bright scene.
 static func _style_tooltips(theme: Theme) -> void:
 	var font := FontVariation.new()
 	font.base_font = theme.default_font if theme.default_font != null else ThemeDB.fallback_font
 	font.spacing_glyph = -1
 	theme.set_font("font", "TooltipLabel", font)
 	theme.set_font_size("font_size", "TooltipLabel", 13)
+	var panel: StyleBoxFlat = _box_style(Color(0.05, 0.05, 0.06, 0.96), 4, Color(1.0, 1.0, 1.0, 0.16))
+	panel.content_margin_left = 10.0
+	panel.content_margin_right = 10.0
+	panel.content_margin_top = 6.0
+	panel.content_margin_bottom = 6.0
+	theme.set_stylebox("panel", "TooltipPanel", panel)
 
 
 ## The tuner's accent (the active mode, the dialog's main button, the

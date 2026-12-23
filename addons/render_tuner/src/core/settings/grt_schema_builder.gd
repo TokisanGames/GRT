@@ -24,6 +24,7 @@ const ACRONYMS: Dictionary = {
 	"ao": true, "hdr": true, "msaa": true, "fxaa": true, "smaa": true,
 	"taa": true, "ssil": true, "ssao": true, "ssr": true, "sdfgi": true,
 	"gi": true, "agx": true, "lod": true, "uv": true, "fov": true,
+	"mb": true, "ggx": true, "vrs": true, "fsr": true,
 }
 
 
@@ -148,6 +149,58 @@ static func property_keys(target_class: String, filter: String) -> Array[String]
 			continue
 		if name.begins_with(filter):
 			out.append(name)
+	return out
+
+
+## Classes whose properties are never listed: node placement, processing and
+## resource bookkeeping, shared by every class GRT reads.
+const STOP_CLASSES: Array[String] = ["VisualInstance3D", "Node3D", "Node", "Resource",
+	"RefCounted", "Object"]
+
+
+## Every stored property of `target_class` and its parents up to the
+## STOP_CLASSES, base class first, each with the Inspector group it is shown
+## under: [{info, group, group_prefix, subgroup, subgroup_prefix}]. A group
+## only claims keys that start with its prefix (a class's ungrouped properties
+## can follow its last group in the list); the rest have no group.
+static func class_properties(target_class: String) -> Array[Dictionary]:
+	var chain: Array[String] = []
+	var cls: String = target_class
+	while not cls.is_empty() and ClassDB.class_exists(cls) and not STOP_CLASSES.has(cls):
+		chain.push_front(cls)
+		cls = ClassDB.get_parent_class(cls)
+	var out: Array[Dictionary] = []
+	for each: String in chain:
+		var group: String = ""
+		var group_prefix: String = ""
+		var subgroup: String = ""
+		var subgroup_prefix: String = ""
+		for info: Dictionary in ClassDB.class_get_property_list(each, true):
+			var usage: int = int(info["usage"])
+			if usage & PROPERTY_USAGE_CATEGORY:
+				continue
+			if usage & PROPERTY_USAGE_GROUP:
+				group = info["name"]
+				group_prefix = info["hint_string"]
+				subgroup = ""
+				subgroup_prefix = ""
+				continue
+			if usage & PROPERTY_USAGE_SUBGROUP:
+				subgroup = info["name"]
+				subgroup_prefix = info["hint_string"]
+				continue
+			if (usage & PROPERTY_USAGE_INTERNAL) != 0 or (usage & PROPERTY_USAGE_STORAGE) == 0:
+				continue
+			var key: String = info["name"]
+			var in_group: bool = not group.is_empty() \
+					and (group_prefix.is_empty() or key.begins_with(group_prefix))
+			var in_subgroup: bool = in_group and not subgroup.is_empty() \
+					and (subgroup_prefix.is_empty() or key.begins_with(subgroup_prefix))
+			out.append({"info": info,
+				"group": group if in_group else "",
+				"group_prefix": group_prefix if in_group else "",
+				"subgroup": subgroup if in_subgroup else "",
+				"subgroup_prefix": subgroup_prefix if in_subgroup else ""})
 	return out
 
 

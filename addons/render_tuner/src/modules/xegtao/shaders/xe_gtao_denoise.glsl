@@ -3,24 +3,25 @@
 
 // XeGTAO denoiser: an edge-aware 3x3 blur driven by the depth edges of the
 // main pass. The last pass restores the occlusion term's scale and applies
-// the intensity. Port of XeGTAO's XeGTAO_Denoise, one pixel per invocation
-// (Copyright (C) 2016-2021, Intel Corporation, MIT licence, see
-// LICENSE.XeGTAO.txt).
+// the intensity and the distance fade. Port of XeGTAO's XeGTAO_Denoise, one
+// pixel per invocation (Copyright (C) 2016-2021, Intel Corporation, MIT
+// licence, see LICENSE.XeGTAO.txt).
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 0, binding = 0) uniform sampler2D source_ao;
 layout(set = 0, binding = 1) uniform sampler2D source_edges;
 layout(r8, set = 0, binding = 2) uniform restrict writeonly image2D out_ao;
+layout(set = 0, binding = 3) uniform sampler2D viewspace_depth;
 
 layout(push_constant, std430) uniform Params {
 	ivec2 size;
 	float blur_beta;
 	uint final_apply;
 	float intensity;
-	float pad0;
-	float pad1;
-	float pad2;
+	float fade_start; // View depth where the distance fade begins.
+	float fade_end; // View depth where the occlusion is gone; 0 = no fade.
+	float skip_beyond; // Every pass: pixels past this depth skip the blur; 0 = never.
 } params;
 
 #define XE_GTAO_OCCLUSION_TERM_SCALE 1.5
@@ -45,6 +46,10 @@ void main() {
 		return;
 	}
 	bool final_apply = params.final_apply != 0u;
+	if (params.skip_beyond > 0.0 && texelFetch(viewspace_depth, pixel, 0).r >= params.skip_beyond) {
+		imageStore(out_ao, pixel, vec4(final_apply ? 1.0 : 1.0 / XE_GTAO_OCCLUSION_TERM_SCALE));
+		return;
+	}
 	float blur_amount = final_apply ? params.blur_beta : params.blur_beta / 5.0;
 	const float diag_weight = 0.85 * 0.5;
 
@@ -87,6 +92,10 @@ void main() {
 	float visibility = sum / sum_weight;
 	if (final_apply) {
 		visibility = mix(1.0, visibility * XE_GTAO_OCCLUSION_TERM_SCALE, params.intensity);
+		if (params.fade_end > 0.0) {
+			float depth = texelFetch(viewspace_depth, pixel, 0).r;
+			visibility = mix(visibility, 1.0, smoothstep(params.fade_start, params.fade_end, depth));
+		}
 	}
 	imageStore(out_ao, pixel, vec4(clamp(visibility, 0.0, 1.0)));
 }

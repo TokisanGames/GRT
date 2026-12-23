@@ -537,9 +537,9 @@ void cortao_filterPass(cortao_uint2 threadCoords, CORTAOFilterPassParameters par
 layout(push_constant, std430) uniform CORTAOFilterPassPushUniforms  {
 	CORTAOFilterPassParameters parameters;
 	cortao_half intensity;
-	cortao_half _pad0;
-	cortao_half _pad1;
-	cortao_half _pad2;
+	cortao_float fadeStart; //View depth where the distance fade begins
+	cortao_float fadeEnd; //View depth where the occlusion is gone; 0 = no fade
+	cortao_float skipBeyond; //Every pass: blocks wholly past this depth skip the filter; 0 = never
 };
 
 //Texture resources (combined image+sampler declarations, Godot RD style)
@@ -558,11 +558,16 @@ cortao_half4 cortao_gatherSSAO(cortao_float2 texCoords, cortao_int2 offset) {
 	return cortao_half4(textureGatherOffset(ssaoBuffer, texCoords, offset));
 }
 
-//Output callback implementation. The demo's intensity applies here: this is
-//the last pass to write whatever the consumers (global texture or apply
-//pass) read, in both apply modes.
+//Output callback implementation. The demo's intensity and the distance fade
+//apply here: this is the last pass to write whatever the consumers (global
+//texture or apply pass) read, in both apply modes.
 void cortao_writeFilterOutput(cortao_int2 pixelCoords, cortao_half ssao) {
-	imageStore(outputBuffer, pixelCoords, cortao_float4(pow(ssao, intensity), 0, 0, 0));
+	cortao_float visibility = pow(ssao, intensity);
+	if(fadeEnd > 0.0) {
+		cortao_float depth = cortao_unpackDepth(texelFetch(packedDataBuffer, pixelCoords, 0).r);
+		visibility = mix(visibility, 1.0, smoothstep(fadeStart, fadeEnd, depth));
+	}
+	imageStore(outputBuffer, pixelCoords, cortao_float4(visibility, 0, 0, 0));
 }
 
 //Main function
@@ -580,9 +585,15 @@ void main() {
 	cortao_float2 texCoords = cortao_float2(pixelCoords) / cortao_float2(resolution);
 	cortao_uint4 centerPackedData = cortao_gatherPackedData(texCoords, cortao_int2(0, 0));
 
-	if(centerPackedData.x == 0u && centerPackedData.y == 0u && centerPackedData.z == 0u && centerPackedData.w == 0u) {
-		// All four gathered pixels are sky: full visibility, so consumers
-		// never read stale data from the output buffer.
+	//Sky reads as depth 0; a block past the distance fade has no occlusion left.
+	cortao_float4 blockDepth = cortao_unpackDepth(centerPackedData);
+	cortao_float4 noOcclusion = cortao_float4(equal(blockDepth, cortao_float4(0.0)));
+	if(skipBeyond > 0.0) {
+		noOcclusion = max(noOcclusion, step(cortao_float4(skipBeyond), blockDepth));
+	}
+	if(min(min(noOcclusion.x, noOcclusion.y), min(noOcclusion.z, noOcclusion.w)) > 0.0) {
+		// All four gathered pixels are sky or past the fade: full visibility,
+		// so consumers never read stale data from the output buffer.
 		cortao_uint4 coords = cortao_uint4(pixelCoords - 1u, pixelCoords);
 		uvec2 outputCoordArray[4];
 		outputCoordArray[0] = coords.xw;

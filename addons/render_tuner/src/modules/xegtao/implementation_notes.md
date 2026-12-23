@@ -65,8 +65,10 @@ buffer; Compatibility cannot run compositor effects.
   separate addon. Upstream's `plugin.gd`/`plugin.cfg`, READMEs and `.git` are
   stripped; shader paths resolve relative to the effect script; the white
   default lives at `shared/white.png`. This repository adds the schema/UI
-  methods, the shader-global registration and the main-thread publishing
-  described above.
+  methods, the shader-global registration, the main-thread publishing
+  described above, and the distance fade (Fade Distance, Fade Length,
+  applied by the last denoise pass from the view-space depth; past it the
+  main pass and the denoiser skip their work).
 - **Small views:** views under 16 pixels on a side, too small for the depth
   MIP chain, get no AO.
 

@@ -53,6 +53,12 @@ const GLOBAL_TEXTURE: StringName = &"xe_gtao_texture"
 @export_range(0.0, 0.7) var thin_occluder_compensation: float = 0.0
 ## Applied to the final visibility; higher is darker.
 @export var final_value_power: float = 2.2
+## Distance from the camera where the occlusion is gone, in world units:
+## it fades out over Fade Length before that. 0 keeps it at every distance.
+@export var fade_distance: float = 0.0
+## How far before Fade Distance the occlusion starts fading out, in world
+## units.
+@export var fade_length: float = 20.0
 ## Delays the switch to smaller depth mips for far samples: higher is
 ## steadier over time and keeps thin objects, lower is faster (less memory
 ## bandwidth).
@@ -218,6 +224,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		radius, falloff_range, radius_multiplier, final_value_power,
 		sample_distribution_power, thin_occluder_compensation, depth_mip_sampling_offset,
 		float(preset.x), float(preset.y), Engine.get_frames_drawn() % 64 if temporal_noise else 0,
+		_fade_range().y, 0.0, 0.0, 0.0,
 	]), size)
 
 	# Ping-pong between the working textures; in MATERIALS mode the last pass
@@ -225,14 +232,15 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	# weight just rescales.
 	var passes: int = maxi(1, denoise_passes)
 	var blur_beta: float = 1.2 if denoise_passes > 0 else 1e4
+	var fade: Vector2 = _fade_range()
 	var source: RID = ao
 	var target: RID = ao_pong
 	for i: int in passes:
 		var final_pass: bool = i == passes - 1
 		if final_pass and apply_mode == ApplyMode.MATERIALS:
 			target = _shared
-		_dispatch("denoise", [_sampled(0, source), _sampled(1, edges), _image(2, target)],
-				_push([size.x, size.y, blur_beta, 1 if final_pass else 0, intensity, 0.0, 0.0, 0.0]), size)
+		_dispatch("denoise", [_sampled(0, source), _sampled(1, edges), _image(2, target), _sampled(3, view_depth)],
+				_push([size.x, size.y, blur_beta, 1 if final_pass else 0, intensity, fade.x, fade.y, fade.y]), size)
 		var swap: RID = source
 		source = target
 		target = swap
@@ -368,6 +376,14 @@ func _dispatch(shader_name: String, uniforms: Array, push_constant: PackedByteAr
 	_rd.compute_list_end()
 
 
+## The view depths the final pass fades the occlusion out between; an end of
+## 0 turns the fade off.
+func _fade_range() -> Vector2:
+	if fade_distance <= 0.0:
+		return Vector2.ZERO
+	return Vector2(maxf(0.0, fade_distance - maxf(fade_length, 0.001)), fade_distance)
+
+
 func _sampled(binding: int, texture: RID) -> RDUniform:
 	var uniform := RDUniform.new()
 	uniform.uniform_type = RenderingDevice.UNIFORM_TYPE_SAMPLER_WITH_TEXTURE
@@ -424,6 +440,10 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 0.0, "max": 1.0, "step": 0.01, "default": 0.615},
 	{"key": "final_value_power", "label": "Value Power", "type": "float",
 		"min": 0.5, "max": 8.0, "step": 0.01, "default": 2.2},
+	{"key": "fade_distance", "label": "Fade Distance", "type": "float",
+		"min": 0.0, "max": 1000.0, "step": 1.0, "default": 0.0},
+	{"key": "fade_length", "label": "Fade Length", "type": "float",
+		"min": 1.0, "max": 500.0, "step": 1.0, "default": 20.0},
 	{"key": "denoise_passes", "label": "Denoise", "type": "enum",
 		"options": ["Off", "Sharp", "Medium", "Soft"], "default": 2},
 	{"key": "radius_multiplier", "label": "Radius Multiplier", "type": "float",

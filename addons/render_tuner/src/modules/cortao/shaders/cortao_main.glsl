@@ -897,9 +897,13 @@ void main() {
 		return;
 	}
 	// Sky pixels keep the AO buffer at full visibility so that neither the
-	// materials (global texture) nor the apply pass read stale data.
+	// materials (global texture) nor the apply pass read stale data. So do
+	// pixels past the distance fade (GRT: parameters._padding2 holds its end
+	// as float bits, 0 = no fade): their occlusion fades to nothing anyway.
 	cortao_float2 texCoords = (cortao_float2(pixelCoords) + 0.5) / cortao_float2(resolution);
-	if (cortao_unpackDepth(cortao_samplePackedData(texCoords, 0.0)) == 0.0) {
+	cortao_float depth = cortao_unpackDepth(cortao_samplePackedData(texCoords, 0.0));
+	cortao_float fadeEnd = uintBitsToFloat(parameters._padding2);
+	if (depth == 0.0 || (fadeEnd > 0.0 && depth >= fadeEnd)) {
 		imageStore(outputBuffer, cortao_int2(pixelCoords), cortao_float4(1.0, 0.0, 0.0, 0.0));
 		return;
 	}

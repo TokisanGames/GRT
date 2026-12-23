@@ -62,6 +62,12 @@ var filter_depth_sensitivity: float = 512.0
 var filter_normal_sensitivity: float = 128.0
 ## Exponent applied to the occlusion; 1.0 is physically based.
 var intensity: float = 1.0
+## Distance from the camera where the occlusion is gone, in world units:
+## it fades out over Fade Length before that. 0 keeps it at every distance.
+var fade_distance: float = 0.0
+## How far before Fade Distance the occlusion starts fading out, in world
+## units.
+var fade_length: float = 20.0
 ## Filter pass iterations; each extra pass widens the effective bilateral
 ## kernel (the author's suggested route to a stronger spatial denoiser).
 var denoise_passes: int = 2
@@ -190,6 +196,10 @@ const AO_SCHEMA: Array[Dictionary] = [
 		"min": 0.0, "max": 1024.0, "step": 1.0, "default": 128.0},
 	{"key": "intensity", "label": "Intensity", "type": "float",
 		"min": 0.0, "max": 2.0, "step": 0.01, "default": 1.0},
+	{"key": "fade_distance", "label": "Fade Distance", "type": "float",
+		"min": 0.0, "max": 1000.0, "step": 1.0, "default": 0.0},
+	{"key": "fade_length", "label": "Fade Length", "type": "float",
+		"min": 1.0, "max": 500.0, "step": 1.0, "default": 20.0},
 	{"key": "denoise_passes", "label": "Filter Passes", "type": "int",
 		"min": 1, "max": 8, "default": 2},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
@@ -373,6 +383,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		MIP_COUNT, 0, 0, 0,
 	]), size)
 
+	var fade: Vector2 = _fade_range()
 	_dispatch("cortao_main", [
 		_sampled_with(0, _sampler_border, packed_data),
 		_tex(1, normal_texture),
@@ -383,14 +394,15 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 		_unproject_params.x, _unproject_params.y, _unproject_params.z, _unproject_params.w,
 		_projection_params.x, _projection_params.y, _projection_params.z, _projection_params.w,
 		_max_apparent_coefficient, _main_mip_bias, 1.0 / max_slope_compensation, backface_threshold,
-		backface_boost, 0, 0, 0,
+		backface_boost, 0, 0,
+		fade.y,  # A float in a uint slot: the shader reads its bits.
 	]), size)
 
 	# Filter pass(es): each pass is a sparse edge-aware bilateral blur; extra
 	# passes widen the effective kernel. Intermediate results ping-pong
 	# between ao/ao_pong; the LAST pass always writes the consumer target
 	# (the shared texture in Materials mode, ao_pong for the apply pass).
-	# Intensity applies only on the final pass (pow would compound).
+	# Intensity and the fade apply only on the final pass (pow would compound).
 	var consumer: RID = _shared if apply_mode == ApplyMode.MATERIALS else ao_pong
 	var source: RID = ao
 	for p: int in maxi(1, denoise_passes):
@@ -402,7 +414,8 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 			_image(3, dst),
 		], _push([
 			_packed_resolution(size), filter_depth_sensitivity, filter_normal_sensitivity, 0,
-			intensity if final_pass else 1.0, 0.0, 0.0, 0.0,
+			intensity if final_pass else 1.0, fade.x if final_pass else 0.0,
+			fade.y if final_pass else 0.0, fade.y,
 		]), size)
 		source = dst
 
@@ -485,6 +498,14 @@ func _read_projection(projection: Projection, size: Vector2i) -> void:
 	_max_apparent_coefficient = max_apparent / sqrt(max_apparent * max_apparent + 1.0)
 	_main_mip_bias = log(absf(c) * float(size.y) * 0.5) / log(2.0) + mip_bias
 	_normal_bias = inv_x / float(size.x) * sqrt(2.0)
+
+
+## The view depths the final pass fades the occlusion out between; an end of
+## 0 turns the fade off.
+func _fade_range() -> Vector2:
+	if fade_distance <= 0.0:
+		return Vector2.ZERO
+	return Vector2(maxf(0.0, fade_distance - maxf(fade_length, 0.001)), fade_distance)
 
 
 func _packed_resolution(size: Vector2i) -> int:

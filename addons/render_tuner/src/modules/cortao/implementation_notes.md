@@ -124,7 +124,12 @@ query OPTIONS14, so the failure would surface at pipeline creation.
 - **Perspective only**, as noted above.
 - **Godot wrapper:** view-space convention matches CORTAO (-Z forward), sky
   handling, reverse-Z remapping, imported permutations, shared-texture
-  publishing and the `intensity` exponent are integration choices.
+  publishing, the `intensity` exponent and the distance fade (Fade Distance,
+  Fade Length, applied by the last filter pass from the packed depth) are
+  integration choices. Past the fade, the main pass writes full visibility
+  without sampling and the filter skips blocks, like sky pixels. The main
+  pass reads the fade's end from its parameters' `_padding2` (as float
+  bits).
 - **Small views:** views under 16 pixels on a side, too small for the MIP
   chain, get no AO.
 - **"v1" is the port's scope label**, not an upstream version number. Upstream

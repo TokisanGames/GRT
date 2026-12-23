@@ -32,6 +32,10 @@ layout(push_constant, std430) uniform Params {
 	float slice_count;
 	float steps_per_slice;
 	uint noise_index;
+	float fade_end; // View depth where the distance fade ends; 0 = no fade.
+	float pad0;
+	float pad1;
+	float pad2;
 } params;
 
 #define XE_GTAO_PI 3.1415926535897932384626433832795
@@ -120,6 +124,12 @@ void main() {
 
 	vec4 edges_lrtb = calculate_edges(viewspace_z, pix_lz, pix_rz, pix_tz, pix_bz);
 	imageStore(out_edges, pixel, vec4(pack_edges(edges_lrtb)));
+
+	// Past the distance fade the occlusion is gone: skip the work.
+	if (params.fade_end > 0.0 && viewspace_z >= params.fade_end) {
+		imageStore(out_ao, pixel, vec4(1.0 / XE_GTAO_OCCLUSION_TERM_SCALE));
+		return;
+	}
 
 	// Godot's view space looks along -Z; XeGTAO's along +Z.
 	vec3 viewspace_normal = normalize(texelFetch(normal_roughness, pixel, 0).xyz * 2.0 - 1.0);

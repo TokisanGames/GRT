@@ -1,5 +1,5 @@
 @tool
-class_name GRTAOApplyMSAA
+class_name RTGAOApplyMSAA
 extends RefCounted
 ## Multiplies an occlusion texture into the multisampled color buffer, for
 ## AO effects that darken the image before transparents. Compute shaders can't

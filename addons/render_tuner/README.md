@@ -1,1 +1,1 @@
-See https://github.com/TokisanGames/godot-render-tuner/blob/main/README.md
+See https://github.com/TokisanGames/RenderTuner/blob/main/README.md

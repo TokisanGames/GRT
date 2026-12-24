@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 
-// GRT: CORTAO's last pass when the Denoiser is off. Applies the intensity and
+// RTG: CORTAO's last pass when the Denoiser is off. Applies the intensity and
 // the distance fade, as the filter's last pass does, without blurring.
 // Hand-written, not generated.
 

@@ -1,7 +1,7 @@
 # XeGTAO implementation notes
 
 How this module works and how it differs from the reference
-implementations. For the module contract GRT expects, see
+implementations. For the module contract RTG expects, see
 `design_notes.md` at the repository root.
 
 `xe_gtao_effect.gd` is a Godot compositor port of Intel's XeGTAO
@@ -55,10 +55,10 @@ buffer; Compatibility cannot run compositor effects.
 - **AO only.** The ports implement the AO integral and spatial denoise, not
   XeGTAO's optional directional component / bent normals (normal cones).
   Output is a single R8 occlusion value; there is no bent-normal buffer.
-- **Temporal filter (GRT's, on by default).** Upstream XeGTAO relies on
+- **Temporal filter (RTG's, on by default).** Upstream XeGTAO relies on
   external TAA for temporal accumulation. Temporal Filter accumulates only the
   occlusion, between the main pass and the denoiser, with the shared
-  `GRTAOTemporal` (see the CORTAO notes); it turns on the per-frame noise.
+  `RTGAOTemporal` (see the CORTAO notes); it turns on the per-frame noise.
   The `temporal_noise` setting alone only rerandomizes the sample pattern for
   TAA.
 - **Depth MIP chain** is used instead of the upstream compute path's full

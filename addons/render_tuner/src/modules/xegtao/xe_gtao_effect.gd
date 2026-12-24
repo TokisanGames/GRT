@@ -84,8 +84,8 @@ var _rd: RenderingDevice
 var _shaders: Dictionary = {}
 var _pipelines: Dictionary = {}
 var _sampler: RID
-var _apply_msaa: GRTAOApplyMSAA
-var _temporal: GRTAOTemporal
+var _apply_msaa: RTGAOApplyMSAA
+var _temporal: RTGAOTemporal
 
 # A material binds one texture for every view, so all views and all effects
 # share the one the materials read. Each view writes its result to its
@@ -173,8 +173,8 @@ func _initialize_compute() -> void:
 	sampler_state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampler_state)
-	_apply_msaa = GRTAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
-	_temporal = GRTAOTemporal.new(_rd, load(shader_dir.path_join("../../../../shared/ao_temporal.glsl")))
+	_apply_msaa = RTGAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
+	_temporal = RTGAOTemporal.new(_rd, load(shader_dir.path_join("../../../../shared/ao_temporal.glsl")))
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
@@ -356,7 +356,7 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA, temporal: GRTAOTemporal) -> void:
+static func _release(rids: Array, apply_msaa: RTGAOApplyMSAA, temporal: RTGAOTemporal) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	if apply_msaa != null:
 		apply_msaa.free_resources()
@@ -439,7 +439,7 @@ func _push(values: Array) -> PackedByteArray:
 
 # --- AO demo integration (added by the test-ao project; not upstream) ------
 # Exposes the effect's settings through the schema-driven UI contract of
-# src/effects/grt_effects.gd. Upstream behaviour is unchanged.
+# src/effects/rtg_effects.gd. Upstream behaviour is unchanged.
 
 ## Schema for the AO demo UI: type is "float", "int", "bool" or "enum"
 ## (with "options" as the display names, in enum value order).
@@ -479,7 +479,7 @@ const AO_SCHEMA: Array[Dictionary] = [
 ]
 
 
-## The GRT panel section this effect is an option in.
+## The RTG panel section this effect is an option in.
 func get_section() -> String:
 	return "Ambient Occlusion"
 

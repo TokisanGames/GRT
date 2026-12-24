@@ -13,12 +13,12 @@
 global uniform sampler2D xe_gtao_texture;
 global uniform sampler2D cortao_texture;
 
-float grt_xe_gtao(vec4 frag_coord) {
+float rtg_xe_gtao(vec4 frag_coord) {
 	ivec2 last = textureSize(xe_gtao_texture, 0) - 1;
 	return texelFetch(xe_gtao_texture, min(ivec2(frag_coord.xy), last), 0).r;
 }
 
-float grt_cortao(vec4 frag_coord) {
+float rtg_cortao(vec4 frag_coord) {
 	ivec2 last = textureSize(cortao_texture, 0) - 1;
 	return texelFetch(cortao_texture, min(ivec2(frag_coord.xy), last), 0).r;
 }
@@ -26,6 +26,21 @@ float grt_cortao(vec4 frag_coord) {
 // Combined occlusion for a surface: the darker of the two module outputs.
 // A shader cannot test whether a module folder exists, but it does not need
 // to: a missing or inactive module publishes white (1.0), which min() ignores.
+float rtg_ao(vec4 frag_coord) {
+	return min(rtg_xe_gtao(frag_coord), rtg_cortao(frag_coord));
+}
+
+// --- Deprecated: the helpers' names before the rename -----------------------
+// Godot Render Tuner (GRT) named these helpers grt_*. Remove in a later
+// release.
+float grt_xe_gtao(vec4 frag_coord) {
+	return rtg_xe_gtao(frag_coord);
+}
+
+float grt_cortao(vec4 frag_coord) {
+	return rtg_cortao(frag_coord);
+}
+
 float grt_ao(vec4 frag_coord) {
-	return min(grt_xe_gtao(frag_coord), grt_cortao(frag_coord));
+	return rtg_ao(frag_coord);
 }

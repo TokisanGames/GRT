@@ -1,12 +1,12 @@
 // Demo material that consumes BOTH AO modules' Materials-mode outputs through
 // the combined helper:
 //
-//   AO = grt_ao(FRAGCOORD);
+//   AO = rtg_ao(FRAGCOORD);
 //
 // It includes extras/materials/ao_globals.gdshaderinc instead of the modules'
 // own includes, so deleting an optional module folder never breaks this
 // material: an absent module leaves its global at white (AO = 1.0), which
-// grt_ao() ignores. A module that is merely inactive publishes white too.
+// rtg_ao() ignores. A module that is merely inactive publishes white too.
 // The modules' .gdshaderinc files remain the recommended include for user
 // materials that only need one module.
 //
@@ -33,6 +33,6 @@ void fragment() {
 	}
 	ALBEDO = base;
 	ROUGHNESS = roughness;
-	AO = grt_ao(FRAGCOORD);
+	AO = rtg_ao(FRAGCOORD);
 	AO_LIGHT_AFFECT = ao_light_affect;
 }

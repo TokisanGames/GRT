@@ -1,5 +1,5 @@
 @tool
-class_name GRTAOTemporal
+class_name RTGAOTemporal
 extends RefCounted
 ## AO-only temporal accumulation for the AO effects: blends each frame's
 ## occlusion into a history reprojected by the camera's motion (see
@@ -27,7 +27,7 @@ func _init(rd: RenderingDevice, file: RDShaderFile) -> void:
 	_rd = rd
 	var spirv: RDShaderSPIRV = file.get_spirv() if file != null else null
 	if spirv == null or not str(spirv.compile_error_compute).strip_edges().is_empty():
-		push_error("GRT AO temporal filter: the shader did not compile (import the addon first)")
+		push_error("RTG AO temporal filter: the shader did not compile (import the addon first)")
 		return
 	_shader = rd.shader_create_from_spirv(spirv, "ao_temporal")
 	_pipeline = rd.compute_pipeline_create(_shader)

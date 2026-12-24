@@ -1,4 +1,4 @@
-// XeGTAO ambient occlusion for spatial shaders. Needs the Godot Render Tuner
+// XeGTAO ambient occlusion for spatial shaders. Needs the Render Tuner
 // plugin enabled (it registers this global) and an XeGTAOEffect in MATERIALS
 // mode on every camera that draws these materials, at intensity 0 for cameras
 // that shouldn't show occlusion: a camera without one sees the occlusion of

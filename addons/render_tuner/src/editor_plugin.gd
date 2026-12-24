@@ -1,18 +1,18 @@
 @tool
 extends EditorPlugin
-## Godot Render Tuner — editor plugin wiring.
+## Render Tuner — editor plugin wiring.
 ##
 ## Activating the plugin (Project Settings > Plugins) wires the project up
 ## for drop-in use, with zero scene changes required:
-##  - registers the `GRT` autoload (`grt_autoload.gd`), which applies
-##    grt_config.ini as scenes load, owns the shared effects / scene toggles /
+##  - registers the `RTG` autoload (`rtg_autoload.gd`), which applies
+##    rtg_config.ini as scenes load, owns the shared effects / scene toggles /
 ##    render options, and opens the in-game tuner overlay on its hotkey.
 ##    While the game runs it consumes nothing.
 ##  - registers the AO modules' shader globals (`cortao_texture`,
 ##    `xe_gtao_texture`), which the Materials apply mode reads through the
 ##    modules' .gdshaderinc includes. They default to a shared 1x1 white
 ##    texture, so nothing darkens before a module first publishes.
-##  - adds a GRT menu to the 3D editor's toolbar: the overlay preferences
+##  - adds a RTG menu to the 3D editor's toolbar: the overlay preferences
 ##    and the video scopes, shown at the bottom of the 3D viewport.
 ## Deactivating removes both again (a project that ships without the addon
 ## should not keep dead settings). Registration is idempotent, and it is
@@ -20,26 +20,26 @@ extends EditorPlugin
 ## before these entries existed — or one where they were removed manually —
 ## is repaired.
 
-const AUTOLOAD_NAME: String = "GRT"
+const AUTOLOAD_NAME: String = "RTG"
 ## The leading "*" marks the autoload as an enabled singleton in
 ## project.godot (what the editor's UI writes).
-const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/grt_autoload.gd"
+const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/rtg_autoload.gd"
 ## Shared 1x1 white default texture for both modules' shader globals.
 const WHITE_TEXTURE: String = "res://addons/render_tuner/shared/white.png"
 const SHADER_GLOBALS: Dictionary = {
 	"cortao_texture": "sampler2D",
 	"xe_gtao_texture": "sampler2D",
 }
-## GRT menu items.
+## RTG menu items.
 enum Item { APPLY_AT_START, EXPORT, HOTKEY, SCOPES, ZEBRA, SCOPE_FIRST = 10 }
 
 var _menu: MenuButton
 var _hotkey_dialog: AcceptDialog
-var _scopes: GRTScopes
-## The overlay preferences, read from and written to grt_config.ini, which
+var _scopes: RTGScopes
+## The overlay preferences, read from and written to rtg_config.ini, which
 ## the game's tuner also writes.
-var _store: GRTConfigStore
-var _prefs: GRTPrefs
+var _store: RTGConfigStore
+var _prefs: RTGPrefs
 
 
 func _enable_plugin() -> void:
@@ -54,8 +54,8 @@ func _enter_tree() -> void:
 	# Repair pass for the running session: registers anything missing. Only
 	# touches ProjectSettings when something is actually absent.
 	_register()
-	_store = GRTConfigStore.new()
-	_prefs = GRTPrefs.new()
+	_store = RTGConfigStore.new()
+	_prefs = RTGPrefs.new()
 	_load_prefs()
 	_build_menu()
 	_attach_scopes.call_deferred()
@@ -79,37 +79,37 @@ func _exit_tree() -> void:
 	_scopes = null
 
 
-# --- GRT menu and scopes ----------------------------------------------------
+# --- RTG menu and scopes ----------------------------------------------------
 
 
 func _load_prefs() -> void:
 	_store.reload()
-	_prefs.load(_store.load_settings(GRTConfigStore.GLOBAL_SECTION).get("grt", {}))
+	_prefs.load(_store.load_settings(RTGConfigStore.GLOBAL_SECTION).get("rtg", {}))
 
 
-## Writes one preference into the ini's [global] settings.grt, keeping the
+## Writes one preference into the ini's [global] settings.rtg, keeping the
 ## rest of the file as it is on disk.
 func _save_pref(key: String, value: Variant) -> void:
 	_load_prefs()
 	_prefs.set_value(key, value)
-	var data: Dictionary = _store.load_settings(GRTConfigStore.GLOBAL_SECTION)
-	data["grt"] = _prefs.serialize()
-	_store.save_settings(GRTConfigStore.GLOBAL_SECTION, data)
+	var data: Dictionary = _store.load_settings(RTGConfigStore.GLOBAL_SECTION)
+	data["rtg"] = _prefs.serialize()
+	_store.save_settings(RTGConfigStore.GLOBAL_SECTION, data)
 	_store.save()
 
 
 func _build_menu() -> void:
 	_menu = MenuButton.new()
-	_menu.text = "GRT"
+	_menu.text = "RTG"
 	_menu.flat = true
 	_menu.switch_on_hover = true
-	_menu.tooltip_text = "Godot Render Tuner"
+	_menu.tooltip_text = "Render Tuner"
 	var popup: PopupMenu = _menu.get_popup()
 	popup.hide_on_checkable_item_selection = false
 	popup.add_check_item("Load environment at start", Item.APPLY_AT_START)
 	popup.set_item_tooltip(popup.get_item_index(Item.APPLY_AT_START),
-			"Apply grt_config.ini when the game starts and when scenes change.")
-	popup.add_check_item("Export GRT", Item.EXPORT)
+			"Apply rtg_config.ini when the game starts and when scenes change.")
+	popup.add_check_item("Export RTG", Item.EXPORT)
 	popup.set_item_tooltip(popup.get_item_index(Item.EXPORT),
 			"Allow the overlay hotkey in exported builds. Off for shipping.")
 	popup.add_item("Change overlay hotkey...", Item.HOTKEY)
@@ -117,8 +117,8 @@ func _build_menu() -> void:
 	popup.add_check_item("Show video scopes", Item.SCOPES)
 	popup.set_item_tooltip(popup.get_item_index(Item.SCOPES),
 			"Show the scopes checked below at the bottom of the 3D view.")
-	for i: int in GRTScopes.IDS.size():
-		popup.add_check_item(GRTScopes.LABELS[GRTScopes.IDS[i]], Item.SCOPE_FIRST + i)
+	for i: int in RTGScopes.IDS.size():
+		popup.add_check_item(RTGScopes.LABELS[RTGScopes.IDS[i]], Item.SCOPE_FIRST + i)
 	popup.about_to_popup.connect(func() -> void:
 		_load_prefs()
 		_sync_menu()
@@ -142,9 +142,9 @@ func _sync_menu() -> void:
 			"Change overlay hotkey (%s)..." % _prefs.hotkey_label())
 	popup.set_item_checked(popup.get_item_index(Item.SCOPES), bool(_prefs.get_value("scopes", false)))
 	popup.set_item_checked(popup.get_item_index(Item.ZEBRA), bool(_prefs.get_value("zebra", false)))
-	for i: int in GRTScopes.IDS.size():
+	for i: int in RTGScopes.IDS.size():
 		popup.set_item_checked(popup.get_item_index(Item.SCOPE_FIRST + i),
-				bool(_prefs.get_value("scope_" + GRTScopes.IDS[i], true)))
+				bool(_prefs.get_value("scope_" + RTGScopes.IDS[i], true)))
 
 
 func _on_menu_id(id: int) -> void:
@@ -162,7 +162,7 @@ func _on_menu_id(id: int) -> void:
 			_save_pref("zebra", not bool(_prefs.get_value("zebra", false)))
 			_apply_scopes()
 		_:
-			var key: String = "scope_" + GRTScopes.IDS[id - Item.SCOPE_FIRST]
+			var key: String = "scope_" + RTGScopes.IDS[id - Item.SCOPE_FIRST]
 			_save_pref(key, not bool(_prefs.get_value(key, true)))
 			_apply_scopes()
 	_sync_menu()
@@ -178,8 +178,8 @@ func _attach_scopes() -> void:
 	var frame: Control = viewport.get_parent().get_parent() as Control
 	if frame == null:
 		return
-	_scopes = GRTScopes.new()
-	_scopes.name = "GRTScopes"
+	_scopes = RTGScopes.new()
+	_scopes.name = "RTGScopes"
 	_scopes.source = viewport
 	_scopes.ui_scale = EditorInterface.get_editor_scale()
 	frame.add_child(_scopes)
@@ -191,7 +191,7 @@ func _apply_scopes() -> void:
 		return
 	_scopes.shown = bool(_prefs.get_value("scopes", false))
 	_scopes.zebra = bool(_prefs.get_value("zebra", false))
-	for id: String in GRTScopes.IDS:
+	for id: String in RTGScopes.IDS:
 		_scopes.set_scope(id, bool(_prefs.get_value("scope_" + id, true)))
 
 
@@ -229,7 +229,9 @@ func _on_hotkey_input(event: InputEvent) -> void:
 
 
 func _register() -> void:
-	var changed: bool = false
+	# Before anything else: adding an autoload makes the editor reload the
+	# list, which would try to load the old one's missing script again.
+	var changed: bool = _remove_legacy_autoload()
 	if str(ProjectSettings.get_setting("autoload/" + AUTOLOAD_NAME, "")) != AUTOLOAD_VALUE:
 		add_autoload_singleton(AUTOLOAD_NAME, AUTOLOAD_VALUE.trim_prefix("*"))
 		# add_autoload_singleton may store the path without the singleton
@@ -253,7 +255,7 @@ func _register_global(global_name: String) -> bool:
 	if not RenderingServer.global_shader_parameter_get_list().has(global_name):
 		var white: Texture2D = load(WHITE_TEXTURE)
 		if white == null:
-			push_warning("GRT: %s not importable yet; global %s defaults to empty" % [WHITE_TEXTURE, global_name])
+			push_warning("RTG: %s not importable yet; global %s defaults to empty" % [WHITE_TEXTURE, global_name])
 		RenderingServer.global_shader_parameter_add(global_name,
 				RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, white)
 		return true
@@ -269,3 +271,21 @@ func _unregister() -> void:
 		# Assigning null erases the setting.
 		ProjectSettings.set_setting("shader_globals/" + global_name, null)
 	ProjectSettings.save()
+
+# --- Deprecated: the autoload's name before the rename ----------------------
+# Godot Render Tuner (GRT) registered its autoload as GRT, pointing at
+# grt_autoload.gd. Remove this block in a later release.
+
+const LEGACY_AUTOLOAD_NAME: String = "GRT"
+
+
+## Removes the old autoload, if a project still has it; true if it did.
+func _remove_legacy_autoload() -> bool:
+	var setting: String = "autoload/" + LEGACY_AUTOLOAD_NAME
+	if not str(ProjectSettings.get_setting(setting, "")).contains("addons/render_tuner/"):
+		return false
+	remove_autoload_singleton(LEGACY_AUTOLOAD_NAME)
+	if ProjectSettings.has_setting(setting):
+		ProjectSettings.set_setting(setting, null)
+	print("Render Tuner: removed the old GRT autoload")
+	return true

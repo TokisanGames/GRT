@@ -34,7 +34,7 @@ const LOOKUP_TABLES: Dictionary = {
 }
 const SHADER_NAMES: Array[String] = ["cortao_prepass", "cortao_main", "cortao_filter", "cortao_finish", "cortao_apply"]
 
-# --- Settings (schema-driven via GRTEffects; see apply_setting) -------------
+# --- Settings (schema-driven via RTGEffects; see apply_setting) -------------
 
 ## How the occlusion reaches the image; see the class description.
 var apply_mode: int = ApplyMode.MULTIPLY
@@ -108,8 +108,8 @@ var _pipelines: Dictionary = {}  # name -> RID
 var _main_permutation := Vector2i(-1, -1)  # (sample_count, ray_count)
 var _sampler_border: RID  # nearest, clamp-to-border (0u) for the packed data
 var _sampler_clamp: RID  # nearest, clamp-to-edge for the lookup table
-var _apply_msaa: GRTAOApplyMSAA
-var _temporal: GRTAOTemporal
+var _apply_msaa: RTGAOApplyMSAA
+var _temporal: RTGAOTemporal
 
 ## Render-thread textures of the last view rendered, for debugging.
 var debug_textures: Dictionary = {}
@@ -240,7 +240,7 @@ const AO_SCHEMA: Array[Dictionary] = [
 ]
 
 
-## The GRT panel section this effect is an option in.
+## The RTG panel section this effect is an option in.
 func get_section() -> String:
 	return "Ambient Occlusion"
 
@@ -314,8 +314,8 @@ func _initialize_compute() -> void:
 	edge.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	edge.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler_clamp = _rd.sampler_create(edge)
-	_apply_msaa = GRTAOApplyMSAA.new(_rd, _files["ao_apply_msaa"])
-	_temporal = GRTAOTemporal.new(_rd, _files["ao_temporal"])
+	_apply_msaa = RTGAOApplyMSAA.new(_rd, _files["ao_apply_msaa"])
+	_temporal = RTGAOTemporal.new(_rd, _files["ao_temporal"])
 
 	# Occluder lookup tables are tiny (9-36 KiB); create one per ray count.
 	for ray_count_option: int in _lut_bytes:
@@ -671,7 +671,7 @@ static func _clear_published() -> void:
 
 ## Render thread: frees an effect's resources, and the shared texture with
 ## the last effect.
-static func _release(rids: Array, apply_msaa: GRTAOApplyMSAA, temporal: GRTAOTemporal) -> void:
+static func _release(rids: Array, apply_msaa: RTGAOApplyMSAA, temporal: RTGAOTemporal) -> void:
 	var rd: RenderingDevice = RenderingServer.get_rendering_device()
 	if apply_msaa != null:
 		apply_msaa.free_resources()

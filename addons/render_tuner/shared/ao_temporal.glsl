@@ -1,7 +1,7 @@
 #[compute]
 #version 450
 
-// AO-only temporal accumulation (GRT). Each frame's occlusion, drawn with a
+// AO-only temporal accumulation (RTG). Each frame's occlusion, drawn with a
 // new noise pattern, is blended into a history reprojected by the camera's
 // motion, so the noise averages out over frames instead of across pixels.
 // Only the occlusion is accumulated, not the image. The history is dropped

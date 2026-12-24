@@ -1,7 +1,7 @@
 # CORTAO implementation notes
 
 How this module works and how it differs from upstream CORTAO. For the
-module contract GRT expects, see `design_notes.md` at the repository root.
+module contract RTG expects, see `design_notes.md` at the repository root.
 
 **Pinned version: CORTAO v1.0.3.** All references to “CORTAO” below mean that
 reference implementation unless stated otherwise. `cortao_effect.gd` is a
@@ -101,10 +101,10 @@ query OPTIONS14, so the failure would surface at pipeline creation.
   `cortao_writeResult()` ignores the bent-normal and tangent-space
   arguments and writes only the occlusion value to `R8_UNORM`. No
   bent-normal tables are shipped.
-- **Temporal filter (GRT's, on by default).** Upstream CORTAO v1.0.3 relies
+- **Temporal filter (RTG's, on by default).** Upstream CORTAO v1.0.3 relies
   on external TAA/upscalers for temporal accumulation, which blurs the whole
   image. Temporal Filter instead accumulates only the occlusion, between the
-  main pass and the spatial filter, with the shared `GRTAOTemporal`
+  main pass and the spatial filter, with the shared `RTGAOTemporal`
   (`shared/ao_temporal.gd`/`.glsl`, also used by XeGTAO). It reprojects by
   the camera's motion and not by motion vectors: in Materials mode the effect
   runs before the opaque pass, when this frame's motion vectors don't exist,

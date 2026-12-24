@@ -1,6 +1,6 @@
-# Godot Render Tuner (GRT)
+# Render Tuner
 
-GRT is a persistent run-time overlay tuner for the Godot renderer.
+Render Tuner for Godot (RTG) is a persistent run-time overlay tuner for the Godot renderer.
 
 Run in game, tune the renderer, and the config is saved and applied to future runs.
 
@@ -9,9 +9,9 @@ Run in game, tune the renderer, and the config is saved and applied to future ru
 
 Godot rendering settings are spread all over the place: the Environment, Viewport, RenderingServer, Project Settings, and scene node parameters for cameras, lights, reflection probes, voxel gi, etc. Tuning a game's look means running the game while tweaking editor settings on another screen or window, hunting through disparate sections for settings, while moving your game camera around to explore the environment. It's unwieldly.
 
-GRT allows you to work in a more professional workflow as a film colorist or VFX artist would with centralized access to all settings, and quick toggling between saved profiles so you can rapidly compare before and afters.
+RTG allows you to work in a more professional workflow as a film colorist or VFX artist would with centralized access to all settings, and quick toggling between saved profiles so you can rapidly compare before and afters.
 
-Install the plugin, run the game, press the hotkey, and you get a free-fly camera and an overlay to tune all settings. Those settings are automatically saved and reloaded on future scene loads. When closed, GRT has no cost per frame.
+Install the plugin, run the game, press the hotkey, and you get a free-fly camera and an overlay to tune all settings. Those settings are automatically saved and reloaded on future scene loads. When closed, RTG has no cost per frame.
 
 
 ## Features
@@ -28,7 +28,7 @@ Install the plugin, run the game, press the hotkey, and you get a free-fly camer
 
 * Godot 4.3+
 
-GRT can be used to configure available built-in settings on any renderer.
+RTG can be used to configure available built-in settings on any renderer.
 
 
 ### Optional Module Requirements
@@ -48,21 +48,21 @@ All modern NVidia and AMD _desktop_ cards and the newest Intel cards should work
 ## Installation Instructions
 
 * Download the plugin and place `addons/render_tuner` in your project.
-* Activate the plugin in Project Settings / Plugins. GRT registers itself as an autoload, and deregisters on deactivation.
+* Activate the plugin in Project Settings / Plugins. RTG registers itself as an autoload, and deregisters on deactivation.
 * Run your game or a scene.
-* Press the GRT activation key (Alt+\` by default). This pauses the game, provides a free-fly camera, and opens the GRT overlay. With Pause the game off in GRT Settings (or `P`), the game keeps running on its own camera instead.
+* Press the RTG activation key (Alt+\` by default). This pauses the game, provides a free-fly camera, and opens the RTG overlay. With Pause the game off in RTG Settings (or `P`), the game keeps running on its own camera instead.
 * Change settings as desired, which are automatically saved and loaded at start.
 
 
 Notes:
-* The config file is written to res://grt_config.ini if run from the editor, or user://grt_config.ini in an export build.
+* The config file is written to res://rtg_config.ini if run from the editor, or user://rtg_config.ini in an export build.
 * Optional modules in `addons/render_tuner/src/modules/` are detected at startup and safe to delete.
 * CORTAO and XeGTAO have two modes:
   * Multiply (default) applies AO to the whole screen, after transparent objects. It works with all materials, but also darkens direct light, emission, and transparent surfaces in front of occluded areas.
   * Materials feeds AO into the AO channel of materials. This runs after the depth prepass. You must use ShaderMaterials and the snippet found in `addons/render_tuner/extras/materials/ao_demo_material.gdshader`. It more correctly handles occluded areas, darkens ambient light, and combines AO with the material's AO.
   
 
-## GRT Overlay Controls
+## RTG Overlay Controls
 
 Press the overlay activation key (Alt+\` by default) to bring up the overlay. The following controls are available:
 
@@ -79,7 +79,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | `T` / `L` / `K` / `C` | Toggle textures / lighting / sky / color |
 | `Z` | Toggle zebra stripes on clipped areas |
 | `V` | Toggle the video scopes |
-| `P` | Toggle pausing the game while GRT is open |
+| `P` | Toggle pausing the game while RTG is open |
 | `R` | Reset camera |
 | `1` ... `0` | Load a comparison slot into the compared sections |
 | `Tab` / `SHIFT+TAB` | Rotate through the filled comparison slots |
@@ -125,7 +125,7 @@ Availability of individual features depends on the renderer and Godot version:
 | SS Reflections 		| ✔️ 		| ❌ 		| ❌ 			|
 | Glow 					| ✔️ 		| ✔️ 		| ✔️ 			|
 | Color Adjustments 	| ✔️ 		| ✔️ 		| ✔️ 			|
-| GRT Tools				|			|			|				|
+| RTG Tools				|			|			|				|
 | Video scopes			| ✔️ 		| ✔️ 		| ❌ 			|
 | Zebra stripes			| ✔️ 		| ✔️ 		| ✔️ 			|
 

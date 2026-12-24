@@ -445,7 +445,7 @@ struct CORTAOMainPassParameters {
 };
 
 
-//GRT: the main pass's per-pixel random numbers. Mode 0 (params._padding0)
+//RTG: the main pass's per-pixel random numbers. Mode 0 (params._padding0)
 //is upstream's white-noise hash; mode 1 is XeGTAO's spatio-temporal noise
 //(a Hilbert curve over a 64x64 tile walked with the R2 sequence; Intel, MIT
 //licence), which a small spatial filter removes far better. _padding1 is the
@@ -737,7 +737,7 @@ void cortao_mainPass(cortao_uint2 pixelCoords, CORTAOMainPassParameters params) 
 
 	
 	//Setup a set of random variables used during the setup code
-	cortao_uint2 random = cortao_sampleNoise(pixelCoords, params); //GRT: see cortao_sampleNoise
+	cortao_uint2 random = cortao_sampleNoise(pixelCoords, params); //RTG: see cortao_sampleNoise
 	
 	cortao_float randomSampleRotation = cortao_float(random.x) * (cortao_float(CORTAO_PI2) / cortao_float(0xFFFFFFFFu));
 	cortao_float offsetDither = cortao_float(random.y) * (1.0 / cortao_float(0xFFFFFFFFu));
@@ -931,7 +931,7 @@ void main() {
 	}
 	// Sky pixels keep the AO buffer at full visibility so that neither the
 	// materials (global texture) nor the apply pass read stale data. So do
-	// pixels past the distance fade (GRT: parameters._padding2 holds its end
+	// pixels past the distance fade (RTG: parameters._padding2 holds its end
 	// as float bits, 0 = no fade): their occlusion fades to nothing anyway.
 	cortao_float2 texCoords = (cortao_float2(pixelCoords) + 0.5) / cortao_float2(resolution);
 	cortao_float depth = cortao_unpackDepth(cortao_samplePackedData(texCoords, 0.0));

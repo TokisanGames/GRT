@@ -173,8 +173,8 @@ func _initialize_compute() -> void:
 	sampler_state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampler_state)
-	_apply_msaa = RTGAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
-	_temporal = RTGAOTemporal.new(_rd, load(shader_dir.path_join("../../../../shared/ao_temporal.glsl")))
+	_apply_msaa = RTGAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../shared/ao_apply_msaa.glsl")))
+	_temporal = RTGAOTemporal.new(_rd, load(shader_dir.path_join("../../shared/ao_temporal.glsl")))
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:

@@ -1,4 +1,4 @@
-class_name RTGModuleEffectProvider
+class_name RTGModuleProvider
 extends RTGSettingsProvider
 ## Engine interface for one discovered module effect (XeGTAO, CORTAO, ...).
 ## Reads and writes route through the module's own contract — get()/get_schema()

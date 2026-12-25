@@ -29,6 +29,8 @@ signal state_restored
 ## The built-in families. Modules may add more: see _family_for().
 const BUILTIN_FAMILIES: Array[String] = ["ao", "gi"]
 const MODULES_DIR: String = "res://addons/render_tuner/src/modules"
+## The folder in MODULES_DIR with code several modules use; not a module.
+const SHARED_DIR: String = "shared"
 
 ## Built-in members' environment enable flags: family -> member id -> the
 ## Environment property that turns it on. Activating a member applies the
@@ -112,6 +114,8 @@ func _discover_modules() -> void:
 		return
 	var dirs: PackedStringArray = DirAccess.get_directories_at(MODULES_DIR)
 	for dir_name: String in dirs:
+		if dir_name == SHARED_DIR:
+			continue
 		var module: CompositorEffect = _load_module(MODULES_DIR + "/" + dir_name)
 		if module == null:
 			continue
@@ -127,7 +131,7 @@ func _discover_modules() -> void:
 			continue
 		var title: String = EFFECT_TITLES.get(dir_name, dir_name.capitalize())
 		_members[family][dir_name] = {"title": title, "module": module,
-			"provider": RTGModuleEffectProvider.new(module, family, dir_name, title,
+			"provider": RTGModuleProvider.new(module, family, dir_name, title,
 				_family_names[family])}
 		settings.register_provider(_members[family][dir_name]["provider"])
 

@@ -145,8 +145,8 @@ func _init() -> void:
 			push_error("CORTAO: failed to load shader %s (import the addon first)" % path)
 			continue
 		_files[shader_name] = file
-	_files["ao_apply_msaa"] = load(base.path_join("../../../shared/ao_apply_msaa.glsl"))
-	_files["ao_temporal"] = load(base.path_join("../../../shared/ao_temporal.glsl"))
+	_files["ao_apply_msaa"] = load(base.path_join("../shared/ao_apply_msaa.glsl"))
+	_files["ao_temporal"] = load(base.path_join("../shared/ao_temporal.glsl"))
 	for ray_count_option: int in LOOKUP_TABLES:
 		var path: String = base.path_join("tables").path_join(LOOKUP_TABLES[ray_count_option][0])
 		if FileAccess.file_exists(path):

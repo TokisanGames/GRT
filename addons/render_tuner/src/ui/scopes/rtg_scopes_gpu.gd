@@ -13,7 +13,7 @@ signal textures_ready
 ## last frame read back: luma, red, green, blue.
 signal clipping_changed(clipped: Array[bool])
 
-const SHADER_DIR: String = "res://addons/render_tuner/src/scopes/"
+const SHADER_DIR: String = "res://addons/render_tuner/src/ui/scopes/"
 ## Bins in the counts buffer: see the offsets in rtg_scopes_accumulate.glsl.
 ## The last four are the clipping flags.
 const CLIPPED_OFFSET: int = 229376 + 256

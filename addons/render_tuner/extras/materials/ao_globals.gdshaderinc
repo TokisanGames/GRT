@@ -30,9 +30,9 @@ float rtg_ao(vec4 frag_coord) {
 	return min(rtg_xe_gtao(frag_coord), rtg_cortao(frag_coord));
 }
 
-// --- Deprecated: the helpers' names before the rename -----------------------
-// Godot Render Tuner (GRT) named these helpers grt_*. Remove in a later
-// release.
+// --- Deprecated: remove after 2027-01-01 ------------------------------------
+// The helpers' names before the rename: Godot Render Tuner (GRT) named them
+// grt_*.
 float grt_xe_gtao(vec4 frag_coord) {
 	return rtg_xe_gtao(frag_coord);
 }

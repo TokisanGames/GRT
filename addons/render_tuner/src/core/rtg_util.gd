@@ -18,10 +18,12 @@ const WRAP: int = 72
 const WRAP_MAX: int = 120
 
 
-## Prints `message` when RTG_DEBUG=1 (or the deprecated GRT_DEBUG=1) is set
-## in the environment: a normal run prints nothing and pays one environment
-## lookup, only where a caller already does something noteworthy.
+## Prints `message` when RTG_DEBUG=1 (or GRT_DEBUG=1, deprecated: remove
+## after 2027-01-01) is set in the environment: a normal run prints nothing
+## and pays one environment lookup, only where a caller already does
+## something noteworthy.
 static func debug(message: String) -> void:
+	# Deprecated: remove the GRT_DEBUG check after 2027-01-01.
 	if OS.get_environment("RTG_DEBUG") == "1" or OS.get_environment("GRT_DEBUG") == "1":
 		print("RenderTuner debug: " + message)
 

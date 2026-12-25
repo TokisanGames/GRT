@@ -234,7 +234,7 @@ func _on_hotkey_input(event: InputEvent) -> void:
 func _register() -> void:
 	# Before anything else: adding an autoload makes the editor reload the
 	# list, which would try to load the old one's missing script again.
-	var changed: bool = _remove_legacy_autoload()
+	var changed: bool = _remove_legacy_autoload()  # Deprecated: remove after 2027-01-01.
 	if str(ProjectSettings.get_setting("autoload/" + AUTOLOAD_NAME, "")) != AUTOLOAD_VALUE:
 		add_autoload_singleton(AUTOLOAD_NAME, AUTOLOAD_VALUE.trim_prefix("*"))
 		# add_autoload_singleton may store the path without the singleton
@@ -275,9 +275,9 @@ func _unregister() -> void:
 		ProjectSettings.set_setting("shader_globals/" + global_name, null)
 	ProjectSettings.save()
 
-# --- Deprecated: the autoload's name before the rename ----------------------
-# Godot Render Tuner (GRT) registered its autoload as GRT, pointing at
-# grt_autoload.gd. Remove this block in a later release.
+# --- Deprecated: remove after 2027-01-01 ------------------------------------
+# The autoload's name before the rename: Godot Render Tuner (GRT) registered
+# its autoload as GRT, pointing at grt_autoload.gd.
 
 const LEGACY_AUTOLOAD_NAME: String = "GRT"
 

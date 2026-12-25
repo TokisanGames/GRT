@@ -80,10 +80,10 @@ static func label_of(path: String) -> String:
 	if name.begins_with(parent + "_"):
 		name = name.substr(parent.length() + 1)
 	if name == "enabled" or name == "enable":
-		return RTGSchemaBuilder.humanize(parent)
+		return RTGUtil.humanize(parent)
 	if not name.contains("_"):
-		return RTGSchemaBuilder.humanize(parent) + " " + RTGSchemaBuilder.humanize(name)
-	return RTGSchemaBuilder.humanize(name)
+		return RTGUtil.humanize(parent) + " " + RTGUtil.humanize(name)
+	return RTGUtil.humanize(name)
 
 
 func has_target() -> bool:

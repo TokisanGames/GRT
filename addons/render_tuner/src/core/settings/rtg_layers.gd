@@ -557,7 +557,7 @@ func slot_matches(slot: int) -> bool:
 			if want == null:
 				want = settings.get_baseline(row["source"], row["key"])
 			var have: Variant = settings.get_value(row["source"], row["key"])
-			if want != null and have != null and not RTGSettings.same(want, have):
+			if want != null and have != null and not RTGUtil.same(want, have):
 				return false
 		for family: String in families:
 			if families[family] == section and effects != null:

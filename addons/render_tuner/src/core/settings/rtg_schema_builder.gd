@@ -19,46 +19,6 @@ extends RefCounted
 ## optional `overrides` dict (min/max/step/label) wins where an engine hint is
 ## too loose or missing (e.g. ssr_fade_in has no range on any version).
 
-## Tokens kept verbatim (uppercase) when humanizing key remainders.
-const ACRONYMS: Dictionary = {
-	"ao": true, "hdr": true, "msaa": true, "fxaa": true, "smaa": true,
-	"taa": true, "ssil": true, "ssao": true, "ssr": true, "sdfgi": true,
-	"gi": true, "agx": true, "lod": true, "uv": true, "fov": true,
-	"mb": true, "ggx": true, "vrs": true, "fsr": true,
-}
-
-
-## Derives a row label from a key: strips the longest matching filter prefix
-## ("ssao_radius" + "ssao_" -> "Radius"), then humanizes the remainder.
-## An explicit label override always wins.
-static func derive_label(key: String, filters: Array, overrides: Dictionary) -> String:
-	if overrides.has(key):
-		return overrides[key]
-	var remainder: String = key
-	var best: String = ""
-	for filter: String in filters:
-		if key.begins_with(filter) and filter.length() > best.length():
-			best = filter
-	if not best.is_empty():
-		remainder = key.substr(best.length())
-	return humanize(remainder)
-
-
-## "ao_channel_affect" -> "AO Channel Affect"; "y_scale" -> "Y Scale";
-## "levels/1" -> "Levels 1" (Godot grouping slashes read as word breaks).
-static func humanize(remainder: String) -> String:
-	var words: PackedStringArray = remainder.replace("/", "_").split("_", false)
-	var out: String = ""
-	for word: String in words:
-		if not out.is_empty():
-			out += " "
-		if ACRONYMS.has(word):
-			out += word.to_upper()
-		else:
-			out += word.substr(0, 1).to_upper() + word.substr(1)
-	return out if not out.is_empty() else remainder.capitalize()
-
-
 ## Builds one schema entry for `key` on `target_class`, or {} when the engine
 ## has no such property or its type has no row renderer.
 static func property_entry(target_class: String, key: String, label: String,

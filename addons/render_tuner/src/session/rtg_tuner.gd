@@ -346,16 +346,7 @@ func _build_ui() -> void:
 		return
 	_refresh_scene_refs()
 	_refresh_ui_layer()
-	# ThemeDB.get_default_theme() exists from 4.2 on (ClassDB-guarded for
-	# safety); the empty-Theme fallback keeps older runtimes parse-safe.
-	if ClassDB.class_has_method("ThemeDB", "get_default_theme"):
-		# A copy: the tuner's tweaks must not restyle the game's own controls.
-		_default_theme = ThemeDB.get_default_theme().duplicate()
-	else:
-		_default_theme = Theme.new()
-	_style_tooltips(_default_theme)
-	_style_popups(_default_theme)
-	_style_toggles(_default_theme)
+	_default_theme = RTGTheme.make()
 	panel = RTGPanel.new()
 	panel.name = "RTGPanel"
 	panel.theme = _default_theme
@@ -385,7 +376,7 @@ func _build_ui() -> void:
 	)
 	set_view(View.PANEL)
 	panel.set_fly_camera_live(flying())
-	_message = RTGPanel.named(Label.new(), "Message")
+	_message = RTGWidgets.named(Label.new(), "Message")
 	_message.theme = _default_theme
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message.anchor_left = 0.0
@@ -436,138 +427,6 @@ func _apply_scope_prefs() -> void:
 	scopes.zebra = bool(autoload.prefs.get_value("zebra", false))
 	for id: String in RTGScopes.IDS:
 		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, true)))
-
-
-## Smaller, tighter tooltip text than the engine default, on a nearly
-## opaque dark panel so it stays readable over a bright scene.
-static func _style_tooltips(theme: Theme) -> void:
-	var font := FontVariation.new()
-	font.base_font = theme.default_font if theme.default_font != null else ThemeDB.fallback_font
-	font.spacing_glyph = -1
-	theme.set_font("font", "TooltipLabel", font)
-	theme.set_font_size("font_size", "TooltipLabel", 13)
-	var panel: StyleBoxFlat = _box_style(Color(0.05, 0.05, 0.06, 0.96), 4, Color(1.0, 1.0, 1.0, 0.16))
-	panel.content_margin_left = 10.0
-	panel.content_margin_right = 10.0
-	panel.content_margin_top = 6.0
-	panel.content_margin_bottom = 6.0
-	theme.set_stylebox("panel", "TooltipPanel", panel)
-
-
-## The tuner's accent (the active mode, the dialog's main button, the
-## highlighted dropdown item).
-const ACCENT := Color(0.26, 0.48, 0.85, 0.9)
-
-
-## Dark rounded dropdowns, dropdown menus and dialogs with smaller text, in
-## the same look as the panel's mode strips.
-static func _style_popups(theme: Theme) -> void:
-	# Dropdown buttons.
-	var field: StyleBoxFlat = _box_style(Color(0.0, 0.0, 0.0, 0.35), 4, Color(1.0, 1.0, 1.0, 0.18))
-	field.content_margin_left = 8.0
-	field.content_margin_right = 6.0
-	field.content_margin_top = 2.0
-	field.content_margin_bottom = 2.0
-	var field_hover: StyleBoxFlat = field.duplicate()
-	field_hover.bg_color = Color(1.0, 1.0, 1.0, 0.08)
-	for state: String in ["normal", "disabled"]:
-		theme.set_stylebox(state, "OptionButton", field)
-	for state: String in ["hover", "pressed", "hover_pressed"]:
-		theme.set_stylebox(state, "OptionButton", field_hover)
-	theme.set_stylebox("focus", "OptionButton", StyleBoxEmpty.new())
-	# Their menus: a dark rounded list, the hovered item in the accent, no
-	# radio circles on the unselected items.
-	var menu: StyleBoxFlat = _box_style(Color(0.1, 0.11, 0.14, 0.98), 6, Color(1.0, 1.0, 1.0, 0.18))
-	menu.set_content_margin_all(4.0)
-	theme.set_stylebox("panel", "PopupMenu", menu)
-	theme.set_stylebox("hover", "PopupMenu", _box_style(ACCENT, 4))
-	theme.set_font_size("font_size", "PopupMenu", 13)
-	theme.set_color("font_hover_color", "PopupMenu", Color.WHITE)
-	theme.set_constant("v_separation", "PopupMenu", 6)
-	var checked: Texture2D = theme.get_icon("radio_checked", "PopupMenu")
-	if checked != null:
-		var blank := Image.create(checked.get_width(), checked.get_height(), false, Image.FORMAT_RGBA8)
-		theme.set_icon("radio_unchecked", "PopupMenu", ImageTexture.create_from_image(blank))
-	# Dialogs: the same dark rounded panel, a quieter title, smaller text.
-	var frame: StyleBox = theme.get_stylebox("embedded_border", "Window")
-	if frame is StyleBoxFlat:
-		var border: StyleBoxFlat = frame.duplicate()
-		border.bg_color = Color(0.1, 0.11, 0.14, 0.98)
-		border.border_color = Color(1.0, 1.0, 1.0, 0.18)
-		border.set_border_width_all(1)
-		border.set_corner_radius_all(8)
-		border.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
-		border.shadow_size = 10
-		theme.set_stylebox("embedded_border", "Window", border)
-		theme.set_stylebox("embedded_unfocused_border", "Window", border)
-	theme.set_font_size("title_font_size", "Window", 14)
-	theme.set_color("title_color", "Window", Color(1.0, 1.0, 1.0, 0.85))
-	var body := StyleBoxFlat.new()
-	body.bg_color = Color(0.1, 0.11, 0.14, 0.0)
-	body.content_margin_left = 16.0
-	body.content_margin_right = 16.0
-	body.content_margin_top = 10.0
-	body.content_margin_bottom = 12.0
-	theme.set_stylebox("panel", "AcceptDialog", body)
-	theme.set_constant("buttons_separation", "AcceptDialog", 12)
-	theme.set_constant("buttons_min_width", "AcceptDialog", 90)
-
-
-## Off switches, empty checkboxes and slider tracks that stand out from the
-## dark panel (the default theme draws them almost in the panel's color).
-static func _style_toggles(theme: Theme) -> void:
-	var switch_off: Texture2D = theme.get_icon("unchecked", "CheckButton")
-	if switch_off != null:
-		var size: Vector2i = Vector2i(switch_off.get_size())
-		var image: Image = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-		var half: Vector2 = Vector2(size) * 0.5
-		var knob_radius: float = half.y - 3.0
-		var knob: Vector2 = Vector2(half.y, half.y)
-		for y: int in size.y:
-			for x: int in size.x:
-				var p: Vector2 = Vector2(x, y) + Vector2(0.5, 0.5)
-				var track: float = _rounded_rect_distance(p, half, half - Vector2(1.0, 1.0), half.y - 1.0)
-				var color: Color = Color(1.0, 1.0, 1.0, 0.22 * clampf(0.5 - track, 0.0, 1.0))
-				var dot: float = clampf(0.5 - (p.distance_to(knob) - knob_radius), 0.0, 1.0)
-				color = color.blend(Color(1.0, 1.0, 1.0, 0.9 * dot))
-				image.set_pixel(x, y, color)
-		theme.set_icon("unchecked", "CheckButton", ImageTexture.create_from_image(image))
-	var box_off: Texture2D = theme.get_icon("unchecked", "CheckBox")
-	if box_off != null:
-		var size: Vector2i = Vector2i(box_off.get_size())
-		var image: Image = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-		var half: Vector2 = Vector2(size) * 0.5
-		for y: int in size.y:
-			for x: int in size.x:
-				var p: Vector2 = Vector2(x, y) + Vector2(0.5, 0.5)
-				var d: float = _rounded_rect_distance(p, half, half - Vector2(2.5, 2.5), 3.0)
-				var fill: float = clampf(0.5 - d, 0.0, 1.0)
-				var edge: float = clampf(0.75 - absf(d + 0.75), 0.0, 1.0)
-				var color: Color = Color(1.0, 1.0, 1.0, 0.08 * fill)
-				color = color.blend(Color(1.0, 1.0, 1.0, 0.6 * edge))
-				image.set_pixel(x, y, color)
-		theme.set_icon("unchecked", "CheckBox", ImageTexture.create_from_image(image))
-	var track: StyleBox = theme.get_stylebox("slider", "HSlider")
-	if track is StyleBoxFlat:
-		var lighter: StyleBoxFlat = track.duplicate()
-		lighter.bg_color = Color(1.0, 1.0, 1.0, 0.16)
-		theme.set_stylebox("slider", "HSlider", lighter)
-
-
-## Signed distance from `p` to a rounded rectangle (negative inside).
-static func _rounded_rect_distance(p: Vector2, center: Vector2, half: Vector2, radius: float) -> float:
-	var q: Vector2 = (p - center).abs() - half + Vector2(radius, radius)
-	return q.max(Vector2.ZERO).length() + minf(maxf(q.x, q.y), 0.0) - radius
-
-
-static func _box_style(color: Color, radius: int, border: Color = Color.TRANSPARENT) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(radius)
-	if border.a > 0.0:
-		style.border_color = border
-		style.set_border_width_all(1)
-	return style
 
 
 ## Keeps the tuner UI layer's VALUE above every game CanvasLayer in the root

@@ -154,7 +154,7 @@ func _row(info: Dictionary, group: String, group_prefix: String, subgroup: Strin
 	if route.is_empty() or bool(route.get("block", false)):
 		return {}
 	var meta: Dictionary = RTGRoutes.key_meta(section, key)
-	var label: String = meta.get("label", RTGSchemaBuilder.derive_label(
+	var label: String = meta.get("label", RTGUtil.derive_label(
 			key, [group_prefix, subgroup_prefix], {}))
 	var entry: Dictionary = RTGSchemaBuilder.entry_from_info(info, label, meta)
 	if entry.is_empty():

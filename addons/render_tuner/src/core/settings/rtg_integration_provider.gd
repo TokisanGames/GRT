@@ -51,7 +51,7 @@ static func from_spec(spec: Dictionary) -> RTGIntegrationProvider:
 		return null
 	var script: Script = null
 	if not ClassDB.class_exists(cls):
-		script = RTGNodeIndex.script_of(cls)
+		script = RTGUtil.script_of(cls)
 		if script == null:
 			return null
 	var provider := RTGIntegrationProvider.new()
@@ -72,7 +72,7 @@ func _build(spec: Dictionary) -> void:
 		var overrides: Dictionary = contribution_spec.get("overrides", {})
 		var rows: Array = []
 		for key: String in contribution_spec.get("keys", []):
-			var label: String = labels.get(key, RTGSchemaBuilder.humanize(key))
+			var label: String = labels.get(key, RTGUtil.humanize(key))
 			var entry: Dictionary = RTGSchemaBuilder.entry_from_info(
 					_property_info(key), label, overrides.get(key, {}))
 			if entry.is_empty():

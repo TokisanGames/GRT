@@ -151,7 +151,7 @@ func _family_for(section_name: String) -> String:
 
 ## Loads the first CompositorEffect script in `dir` (not recursive).
 func _load_module(dir: String) -> CompositorEffect:
-	for path: String in RTGAutoload.script_files(dir):
+	for path: String in RTGUtil.script_files(dir):
 		var script: GDScript = load(path)
 		if script == null or script.get_instance_base_type() != &"CompositorEffect":
 			continue
@@ -171,7 +171,7 @@ func configure(env: Environment, camera: Camera3D) -> void:
 	# freed camera (freed with a previous scene) also counts as changed.
 	var cam_changed: bool = _compositor.set_camera(camera)
 	_env = env
-	RTGLog.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
+	RTGUtil.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
 			env_changed or cam_changed])
 	# Read the scene's existing AO state before any saved config is restored.
 	# A host game that already has SSAO on keeps that selection instead of RTG
@@ -214,7 +214,7 @@ func _adopt_environment_state() -> void:
 		if _selected[family] != selected:
 			_selected[family] = selected
 			_activate_current(family)
-	RTGLog.debug("effects adoption: selections=%s" % [_selected])
+	RTGUtil.debug("effects adoption: selections=%s" % [_selected])
 
 
 ## Applies a family's enable flags to the live environment: the selected
@@ -318,7 +318,7 @@ func _activate_current(family: String) -> void:
 		settings.apply_overrides(id)
 	if module.has_method("set_active"):
 		module.set_active(true)
-	RTGLog.debug("effects activate: %s camera=%s" % [id, get_camera()])
+	RTGUtil.debug("effects activate: %s camera=%s" % [id, get_camera()])
 
 
 ## Detaches a module effect from the camera's Compositor and deactivates it,

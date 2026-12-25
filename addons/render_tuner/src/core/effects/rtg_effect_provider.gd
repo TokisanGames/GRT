@@ -80,7 +80,7 @@ func section_contributions() -> Array:
 			"gate_key": "",
 		})
 		if not effect_id.is_empty() and entry["key"].begins_with(effect_id + "_"):
-			row["label"] = RTGSchemaBuilder.derive_label(entry["key"], [effect_id + "_"], {})
+			row["label"] = RTGUtil.derive_label(entry["key"], [effect_id + "_"], {})
 		rows.append(row)
 	return [{
 		"section": {"id": family, "name": family_name, "family": family},

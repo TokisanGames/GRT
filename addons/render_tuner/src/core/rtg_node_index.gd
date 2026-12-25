@@ -64,7 +64,7 @@ func watch_class(class_name_str: String) -> void:
 	if _by_class.has(class_name_str):
 		return
 	_by_class[class_name_str] = []
-	var base: StringName = native_base_of(class_name_str)
+	var base: StringName = RTGUtil.native_base_of(class_name_str)
 	if base.is_empty():
 		return
 	if not _watch_bases.has(base):
@@ -90,7 +90,7 @@ func add(node: Node) -> bool:
 	var relevant: bool = kind >= 0
 	if _watch_bases.has(native):
 		for class_name_str: String in _watch_bases[native]:
-			if is_instance_of_class(node, class_name_str):
+			if RTGUtil.is_instance_of_class(node, class_name_str):
 				_append(_by_class[class_name_str], node)
 				relevant = true
 	return relevant
@@ -125,25 +125,12 @@ func instances_of(class_name_str: String) -> Array:
 	return _by_class.get(class_name_str, [])
 
 
-## True when `node` is `class_name_str` natively or through its script chain
-## (a GDScript `class_name`, including inherited script classes).
-static func is_instance_of_class(node: Object, class_name_str: String) -> bool:
-	if ClassDB.class_exists(class_name_str):
-		return node.is_class(class_name_str)
-	var script: Script = node.get_script()
-	while script != null:
-		if script.get_global_name() == class_name_str:
-			return true
-		script = script.get_base_script()
-	return false
-
-
 ## Indexes existing instances of a watched class without walking the tree
 ## when its native base is one the index already tracks (Sky3D is a
 ## WorldEnvironment); otherwise walks `fallback_root` once. For integrations
 ## registered after the startup seed.
 func adopt_existing(class_name_str: String, fallback_root: Node) -> void:
-	var base: StringName = native_base_of(class_name_str)
+	var base: StringName = RTGUtil.native_base_of(class_name_str)
 	var known: Array = []
 	match int(_KINDS.get(base, -1)):
 		0: known = cameras
@@ -161,27 +148,8 @@ func adopt_existing(class_name_str: String, fallback_root: Node) -> void:
 					known.append(node)
 					stack.append_array(node.get_children())
 	for node: Node in known:
-		if is_instance_valid(node) and is_instance_of_class(node, class_name_str):
+		if is_instance_valid(node) and RTGUtil.is_instance_of_class(node, class_name_str):
 			_append(_by_class[class_name_str], node)
-
-
-## The global script declaring `class_name_str`, or null (native classes and
-## unknown names).
-static func script_of(class_name_str: String) -> Script:
-	for info: Dictionary in ProjectSettings.get_global_class_list():
-		if String(info["class"]) == class_name_str:
-			return load(info["path"])
-	return null
-
-
-## The native class instances of `class_name_str` are built on: the class
-## itself when native, else the script class's native base ("Sky3D" ->
-## "WorldEnvironment"). Empty when the class is unknown.
-static func native_base_of(class_name_str: String) -> StringName:
-	if ClassDB.class_exists(class_name_str):
-		return StringName(class_name_str)
-	var script: Script = script_of(class_name_str)
-	return script.get_instance_base_type() if script != null else &""
 
 
 static func _append(list: Array, node: Node) -> void:

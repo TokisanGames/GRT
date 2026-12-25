@@ -43,14 +43,8 @@ func _init() -> void:
 	reload()
 
 
-## True for exported builds (debug and release), false in the editor and in
-## playtests run from the project sources.
-static func is_exported() -> bool:
-	return OS.has_feature("template")
-
-
 static func _detect_path() -> String:
-	if is_exported():
+	if RTGUtil.is_exported():
 		return "user://" + FILE_NAME
 	if _res_writable():
 		return "res://" + FILE_NAME
@@ -111,7 +105,7 @@ func reload() -> void:
 	_config = ConfigFile.new()
 	_dirty = false
 	generation += 1
-	if not is_exported():
+	if not RTGUtil.is_exported():
 		# Dev project: the res:// file is the single source of truth.
 		_merge_into(_config, _path)
 	else:

@@ -592,7 +592,7 @@ func _build_compare_bar() -> void:
 	var help: Label = named(Label.new(), "Compare Help")
 	help.text = "Click a slot to load it, or to save into an empty one.\n" \
 			+ "Ctrl+click saves over it, Alt+click erases it.\n" \
-			+ "Keys 1-0 load, Tab/Shift+Tab rotates through profiles."
+			+ "Keys 1-0 load, Ctrl+1-0 save, Tab/Shift+Tab rotates through profiles."
 	help.add_theme_font_size_override("font_size", 10)
 	help.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	# The block sits on the right; its lines stay left-aligned.
@@ -610,8 +610,8 @@ func _build_compare_bar() -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		button.tooltip_text = ("Slot %d: click to save the compared sections' values here, "
 				+ "or to load them once saved. Ctrl+click saves over it, Alt+click erases it. "
-				+ "The %d key loads it.") \
-				% [slot, slot]
+				+ "The %d key loads it, Ctrl+%d saves into it.") \
+				% [slot, slot, slot]
 		button.pressed.connect(func() -> void:
 			var layers: RTGLayers = _tuner.autoload.layers
 			if Input.is_key_pressed(KEY_ALT):

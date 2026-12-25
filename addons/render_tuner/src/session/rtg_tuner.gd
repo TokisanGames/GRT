@@ -650,7 +650,12 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_V:
 			autoload.prefs.set_value("scopes", not bool(autoload.prefs.get_value("scopes", false)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
-			load_slot(event.physical_keycode - KEY_0)
+			# Ctrl+number saves the compared sections into the profile, as
+			# Ctrl+click on its button does.
+			if event.ctrl_pressed or event.meta_pressed:
+				save_slot(event.physical_keycode - KEY_0)
+			else:
+				load_slot(event.physical_keycode - KEY_0)
 		KEY_TAB:
 			var slots: Array[int] = autoload.layers.used_slots()
 			if not slots.is_empty():
@@ -776,9 +781,10 @@ func load_slot(slot: int) -> void:
 
 
 ## Saves every compared section's current values into `slot` (a click on an
-## empty slot, Ctrl+click on a filled one).
+## empty slot, Ctrl+click or Ctrl+number on any).
 func save_slot(slot: int) -> void:
 	if autoload.layers.compared().is_empty():
+		show_message("Nothing to compare")
 		return
 	autoload.layers.save_slot(slot)
 	slot_gpu.erase(slot)

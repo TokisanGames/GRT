@@ -50,7 +50,7 @@ static func from_spec(spec: Dictionary) -> RTGIntegrationProvider:
 	var id: String = spec.get("id", "")
 	var cls: String = spec.get("class", "")
 	if id.is_empty() or cls.is_empty():
-		push_warning("RTG: integration spec needs an id and a class")
+		push_warning("RenderTuner: integration spec needs an id and a class")
 		return null
 	var script: Script = null
 	if not ClassDB.class_exists(cls):

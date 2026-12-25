@@ -128,7 +128,7 @@ func _discover_modules() -> void:
 		var section_name: String = str(module.get_section()).strip_edges() \
 				if module.has_method("get_section") else ""
 		if section_name.is_empty():
-			push_warning("RTG: module %s skipped: it needs get_section() -> String, "
+			push_warning("RenderTuner: module %s skipped: it needs get_section() -> String, "
 					% dir_name + "e.g. \"Ambient Occlusion\"")
 			continue
 		var family: String = _family_for(section_name)
@@ -167,7 +167,7 @@ func _load_module(dir: String) -> CompositorEffect:
 		var module: Variant = script.new()
 		if module is CompositorEffect:
 			return module
-		push_warning("RTG: module script %s is not a CompositorEffect" % path)
+		push_warning("RenderTuner: module script %s is not a CompositorEffect" % path)
 	return null
 
 
@@ -287,7 +287,7 @@ func get_module(family: String, id: String) -> CompositorEffect:
 func set_effect(family: String, id: String) -> void:
 	var pool: Dictionary = _members.get(family, {})
 	if not pool.has(id):
-		push_warning("RTG: %s effect not available: %s" % [family, id])
+		push_warning("RenderTuner: %s effect not available: %s" % [family, id])
 		return
 	if _selected.get(family, "") == id:
 		return

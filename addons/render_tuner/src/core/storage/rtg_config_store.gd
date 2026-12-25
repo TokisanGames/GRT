@@ -150,7 +150,7 @@ func save() -> void:
 	if err != OK:
 		# Keep dirty: the file may be locked (viewer/sync/AV); the next save
 		# retries instead of the change being lost.
-		push_warning("RTG: failed to save %s (error %d), will retry" % [_path, err])
+		push_warning("RenderTuner: failed to save %s (error %d), will retry" % [_path, err])
 		return
 	_dirty = false
 
@@ -176,9 +176,9 @@ static func _migrate_legacy_file(path: String) -> void:
 	var error: Error = DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy),
 			ProjectSettings.globalize_path(path))
 	if error == OK:
-		print("Render Tuner: renamed %s to %s" % [legacy, path])
+		print("RenderTuner: renamed %s to %s" % [legacy, path])
 	else:
-		push_warning("Render Tuner: could not rename %s to %s: %s" % [legacy, path, error_string(error)])
+		push_warning("RenderTuner: could not rename %s to %s: %s" % [legacy, path, error_string(error)])
 
 
 ## Rewrites the file at `path` with the overlay's preferences moved from
@@ -189,9 +189,9 @@ static func _migrate_legacy_keys_in(path: String) -> void:
 		return
 	var error: Error = config.save(path)
 	if error == OK:
-		print("Render Tuner: renamed old preference keys in %s" % path)
+		print("RenderTuner: renamed old preference keys in %s" % path)
 	else:
-		push_warning("Render Tuner: could not update %s: %s" % [path, error_string(error)])
+		push_warning("RenderTuner: could not update %s: %s" % [path, error_string(error)])
 
 
 ## Moves the overlay's preferences from "grt" to "rtg" and gives old

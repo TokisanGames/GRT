@@ -193,7 +193,7 @@ func _ready() -> void:
 	_close_button.icon = RTGTheme.icon("GuiClose")
 	RTGTheme.style_icon_button(_close_button)
 	_close_button.focus_mode = Control.FOCUS_NONE
-	_close_button.tooltip_text = "Close RTG"
+	_close_button.tooltip_text = "Close Render Tuner"
 	_close_button.pressed.connect(func() -> void:
 		if _tuner != null:
 			_tuner.request_close()
@@ -266,15 +266,15 @@ func setup_tuner(tuner: RTGTuner) -> void:
 			refresh_hotkey_label()
 	)
 
-	# The session options open the RTG Settings group, above Scene and Scopes.
+	# The session options open the Render Tuner Settings group, above Scene and Scopes.
 	var settings_content: VBoxContainer = _rtg_options
 	var pause_check: CheckButton = RTGWidgets.toggle_row(settings_content, "(P)ause the game",
 		func() -> bool: return bool(_prefs.get_value("pause_game", true)),
 		func(on: bool) -> void: _prefs.set_value("pause_game", on))
-	RTGWidgets.tip(pause_check, "Pauses the game while RTG is open, and views it through RTG's fly camera.\n"
+	RTGWidgets.tip(pause_check, "Pauses the game while the overlay is open, and views it through its fly camera.\n"
 			+ "Off: the game keeps running on its own camera, so you can watch the scopes "
 			+ "and zebra stripes in play. The mouse, Esc and R are the game's then, but "
-			+ "RTG's other keys may conflict with the game's own input.")
+			+ "the overlay's other keys may conflict with the game's own input.")
 	var apply_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
@@ -347,10 +347,10 @@ func _build_clear_all() -> void:
 	_clear_all_button.icon = RTGTheme.icon("RotateLeft")
 	RTGTheme.style_icon_button(_clear_all_button)
 	_clear_all_button.focus_mode = Control.FOCUS_NONE
-	_clear_all_button.tooltip_text = "Clear RTG settings: this scene's, Global, or the comparison"
+	_clear_all_button.tooltip_text = "Clear Render Tuner settings: this scene's, Global, or the comparison"
 	_title_row.add_child(_clear_all_button, true)
 	_title_row.move_child(_clear_all_button, _close_button.get_index())
-	_clear_all_dialog = _dialog("Clear All", "Clear RTG Settings",
+	_clear_all_dialog = _dialog("Clear All", "Clear Render Tuner Settings",
 			"Choose what to clear. The game goes back to what is left\n"
 			+ "(Global, then its own values). This cannot be undone.")
 	# One button per thing to clear; OK is unused. Each is added left of the
@@ -370,8 +370,8 @@ func _build_clear_all() -> void:
 		_clear_all_dialog.popup_centered())
 	_clear_layer_dialog = _dialog("Clear Layer", "Reset Section", "")
 	_clear_layer_dialog.get_ok_button().visible = false
-	# Added right to left: Defaults, RTG (or Scene), Cancel.
-	_clear_layer_global = _clear_layer_dialog.add_button("Clear RTG", false, "global")
+	# Added right to left: Defaults, Global (or Scene), Cancel.
+	_clear_layer_global = _clear_layer_dialog.add_button("Clear Global", false, "global")
 	_clear_layer_scene = _clear_layer_dialog.add_button("Clear Scene", false, "scene")
 	_clear_layer_defaults = _clear_layer_dialog.add_button("Set to Defaults", false, "defaults")
 	for button: Button in [_clear_layer_global, _clear_layer_scene, _clear_layer_defaults]:
@@ -498,7 +498,7 @@ func _build_layer_controls() -> void:
 			_clear_layer_dialog.dialog_text = ("%s uses this scene's values.\n\n"
 					+ "Clear Scene: revert to Global.") % title if scene \
 					else ("%s uses the Global values.\n\n"
-					+ "Clear RTG: revert to the project settings.\n"
+					+ "Clear Global: revert to the project settings.\n"
 					+ "Set to Defaults: set every value to its default.") % title
 			_clear_layer_dialog.reset_size()
 			_clear_layer_dialog.popup_centered())
@@ -1332,7 +1332,7 @@ func _on_effects_restored() -> void:
 ## The RTG Settings section at the top of the panel: the session options,
 ## then the Scene group (view toggles, debug views, camera and sun) and the
 ## Scopes group, set off from the tuning sections by a line.
-## The chevron line (------v------) and the RTG Settings drawer it opens
+## The chevron line (------v------) and the Render Tuner Settings drawer it opens
 ## under it; the line stays put, so the same click closes it again. The
 ## drawer scrolls on its own once it would take over half the screen.
 func _build_rtg_drawer(frame: VBoxContainer) -> void:
@@ -1351,7 +1351,7 @@ func _build_rtg_drawer(frame: VBoxContainer) -> void:
 	# The whole band is the click target, lines and all; it brightens on hover.
 	handle.mouse_filter = Control.MOUSE_FILTER_STOP
 	handle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	handle.tooltip_text = "RTG Settings: the overlay's own options, the scene view and the scopes."
+	handle.tooltip_text = "Render Tuner Settings: the overlay's own options, the scene view and the scopes."
 	handle.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed \
 				and event.button_index == MOUSE_BUTTON_LEFT:
@@ -1386,7 +1386,7 @@ func _build_rtg_drawer(frame: VBoxContainer) -> void:
 	handle.mouse_exited.connect(highlight.bind(false))
 
 
-## Opens or closes the RTG Settings drawer.
+## Opens or closes the Render Tuner Settings drawer.
 func _toggle_rtg_drawer() -> void:
 	_rtg_scroll.visible = not _rtg_scroll.visible
 	_rtg_chevron.text = "▲" if _rtg_scroll.visible else "▼"

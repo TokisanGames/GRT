@@ -205,7 +205,7 @@ func _update_shaders() -> bool:
 			continue
 		_spirv[shader_name] = spirv
 		if spirv == null or not spirv.compile_error_compute.is_empty():
-			push_error("RTG: scopes shader %s failed to load" % shader_name)
+			push_error("RenderTuner: scopes shader %s failed to load" % shader_name)
 			if not _shaders.has(shader_name):
 				return false
 			continue  # Keep the last one that compiled.

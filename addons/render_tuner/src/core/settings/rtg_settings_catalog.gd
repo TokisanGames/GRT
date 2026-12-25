@@ -38,10 +38,10 @@ var _view_dirty: bool = true
 ## Registers an interface and merges its contributions into the registry.
 func register(provider: RTGSettingsProvider) -> void:
 	if provider.section.is_empty():
-		push_warning("RTG: cannot register settings interface '%s'" % provider.title)
+		push_warning("RenderTuner: cannot register settings interface '%s'" % provider.title)
 		return
 	if _by_section.has(provider.section):
-		push_warning("RTG: cannot register settings interface '%s' twice" % provider.section)
+		push_warning("RenderTuner: cannot register settings interface '%s' twice" % provider.section)
 		return
 	_providers.append(provider)
 	_by_section[provider.section] = provider
@@ -53,7 +53,7 @@ func _merge_contribution(provider: RTGSettingsProvider, contribution: Dictionary
 	var info: Dictionary = contribution.get("section", {})
 	var id: String = info.get("id", "")
 	if id.is_empty():
-		push_warning("RTG: interface '%s' contributed rows without a section id" % provider.section)
+		push_warning("RenderTuner: interface '%s' contributed rows without a section id" % provider.section)
 		return
 	if not _sections.has(id):
 		var topic: Dictionary = RTGLayout.SECTIONS.get(id, {})

@@ -23,7 +23,7 @@ const WRAP_MAX: int = 120
 ## lookup, only where a caller already does something noteworthy.
 static func debug(message: String) -> void:
 	if OS.get_environment("RTG_DEBUG") == "1" or OS.get_environment("GRT_DEBUG") == "1":
-		print("RTG DEBUG: " + message)
+		print("RenderTuner debug: " + message)
 
 
 ## True for exported builds (debug and release), false in the editor and in

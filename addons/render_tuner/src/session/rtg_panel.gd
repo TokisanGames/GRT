@@ -121,6 +121,9 @@ const _TYPE_SUFFIX: Dictionary = {
 
 ## Font size of the selector buttons (mode strips and tabs).
 const SELECTOR_FONT_SIZE: int = 13
+## Pixels of the heavier lines: the chevron band and the end of the compared
+## sections.
+const THICK_LINE: int = 3
 ## Marks the label of a setting read only at startup; the legend under the
 ## sections says what it means.
 const RESTART_MARK: String = "*"
@@ -679,6 +682,8 @@ func _tidy_separators() -> void:
 			var control: Control = child
 			if control is HSeparator and control.name.begins_with("Section"):
 				control.visible = previous != null and not (previous is HSeparator)
+				# The line under the compared sections marks where they end.
+				_set_thick(control, previous != null and previous == _compare_box)
 			if control.visible:
 				previous = control
 
@@ -889,6 +894,19 @@ func _add_separator() -> HSeparator:
 	sep.modulate = Color(1.0, 1.0, 1.0, 0.35)
 	_sections_parent.add_child(sep, true)
 	return sep
+
+
+## Draws `sep` as a heavier line than the theme's, or (`thick` false) as the
+## theme's own again.
+static func _set_thick(sep: HSeparator, thick: bool) -> void:
+	if not thick:
+		sep.remove_theme_stylebox_override("separator")
+		sep.remove_theme_constant_override("separation")
+		return
+	var line: StyleBoxLine = ThemeDB.get_default_theme().get_stylebox(&"separator", &"HSeparator").duplicate()
+	line.thickness = THICK_LINE
+	sep.add_theme_stylebox_override("separator", line)
+	sep.add_theme_constant_override("separation", THICK_LINE + 4)
 
 
 func _add_row(parent: Container, label_text: String, control: Control,
@@ -1733,6 +1751,7 @@ func _build_rtg_drawer(frame: VBoxContainer) -> void:
 	var lines: Array[HSeparator] = []
 	for side: int in 2:
 		var line: HSeparator = named(HSeparator.new(), "RTG Settings Handle")
+		_set_thick(line, true)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		handle.add_child(line, true)

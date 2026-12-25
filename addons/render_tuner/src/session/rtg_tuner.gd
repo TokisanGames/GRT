@@ -765,18 +765,23 @@ func _on_feature_state_changed() -> void:
 
 
 ## Loads comparison slot `slot` into every compared section, each into its
-## selected layer (a number key, Tab, a click on a filled slot).
+## selected layer (a number key, Tab, a click on a filled slot). Says so
+## unless RTG is hidden, which keeps the view clean.
 func load_slot(slot: int) -> void:
+	var quiet: bool = view == View.HIDDEN
 	if autoload.layers.compared().is_empty():
-		show_message("Nothing to compare")
+		if not quiet:
+			show_message("Nothing to compare")
 		return
 	_clearing = true
 	var loaded: bool = autoload.layers.load_slot(slot)
 	_clearing = false
 	if not loaded:
-		show_message("Profile %d is empty" % slot)
+		if not quiet:
+			show_message("Profile %d is empty" % slot)
 		return
-	show_message("Profile %d" % slot)
+	if not quiet:
+		show_message("Profile %d" % slot)
 	_after_layers_changed()
 
 

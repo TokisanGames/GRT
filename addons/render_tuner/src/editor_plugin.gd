@@ -109,7 +109,7 @@ func _build_menu() -> void:
 	_menu.switch_on_hover = true
 	var popup: PopupMenu = _menu.get_popup()
 	popup.hide_on_checkable_item_selection = false
-	popup.add_check_item("Load environment at start", Item.APPLY_AT_START)
+	popup.add_check_item("Apply at start", Item.APPLY_AT_START)
 	popup.set_item_tooltip(popup.get_item_index(Item.APPLY_AT_START),
 			"Apply rtg_config.ini when the game starts and when scenes change.")
 	popup.add_check_item("Export Overlay", Item.EXPORT)

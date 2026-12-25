@@ -7,7 +7,7 @@ extends Node
 ##   loading screen finishing): applies rtg_config.ini for the current scene —
 ##   the environment (WorldEnvironment, else the world's own Environment), the
 ##   sun, the viewport and the active camera — unless the overlay's
-##   "Load environment at start" preference is off. The scene's
+##   "Apply at start" preference is off. The scene's
 ##   existing state is always read so the panel can mirror it, but nothing is
 ##   written until the operator changes something.
 ## - The overlay hotkey opens or closes the tuner session (RTGTuner).
@@ -555,7 +555,7 @@ func retarget() -> bool:
 ## section applies). When `allow_restore` is false (a tuner session is open)
 ## the targets are still re-resolved but saved state is not re-applied over
 ## the operator's live changes. The restore itself is gated by the overlay's
-## "Load environment at start" preference; reading the scene's
+## "Apply at start" preference; reading the scene's
 ## existing state (adoption) always happens so the panel mirrors reality.
 func _apply_for_scene(current: Node = null, allow_restore: bool = true) -> void:
 	retarget()

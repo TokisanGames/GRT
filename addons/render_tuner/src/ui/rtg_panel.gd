@@ -275,7 +275,7 @@ func setup_tuner(tuner: RTGTuner) -> void:
 			+ "Off: the game keeps running on its own camera, so you can watch the scopes "
 			+ "and zebra stripes in play. The mouse, Esc and R are the game's then, but "
 			+ "the overlay's other keys may conflict with the game's own input.")
-	var apply_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Load environment at start",
+	var apply_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Apply at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
 	RTGWidgets.tip(apply_check, "Off: rtg_config.ini is not applied on boot or " \

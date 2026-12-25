@@ -774,9 +774,9 @@ func load_slot(slot: int) -> void:
 	var loaded: bool = autoload.layers.load_slot(slot)
 	_clearing = false
 	if not loaded:
-		show_message("Slot %d is empty" % slot)
+		show_message("Profile %d is empty" % slot)
 		return
-	show_message("Compare %d" % slot)
+	show_message("Profile %d" % slot)
 	_after_layers_changed()
 
 
@@ -788,7 +788,7 @@ func save_slot(slot: int) -> void:
 		return
 	autoload.layers.save_slot(slot)
 	slot_gpu.erase(slot)
-	show_message("Saved compare %d" % slot)
+	show_message("Saved profile %d" % slot)
 	_after_layers_changed()
 
 
@@ -798,7 +798,7 @@ func erase_slot(slot: int) -> void:
 		return
 	autoload.layers.erase_slot(slot)
 	slot_gpu.erase(slot)
-	show_message("Erased compare %d" % slot)
+	show_message("Erased profile %d" % slot)
 	_queue_save()
 	if panel != null:
 		panel.refresh_layers()

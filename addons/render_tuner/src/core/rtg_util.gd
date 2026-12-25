@@ -1,5 +1,4 @@
 @tool
-class_name RTGUtil
 extends RefCounted
 ## Small static helpers used across RTG: debug logging, build and plugin
 ## checks, script discovery, class lookups, labels from setting keys, value

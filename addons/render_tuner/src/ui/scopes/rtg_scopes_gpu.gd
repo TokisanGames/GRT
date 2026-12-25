@@ -1,10 +1,11 @@
 @tool
-class_name RTGScopesGPU
 extends RefCounted
 ## The scopes' rendering-device work: counts a viewport's pixels into bins
 ## (rtg_scopes_accumulate.glsl), then draws each scope's trace into its own
 ## texture (rtg_scopes_draw.glsl). render() and the resource set-up run on the
 ## render thread; `textures` are the main thread's handles to the traces.
+
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
 
 ## The trace textures exist now: the views must draw again, since they
 ## skipped the traces until then.

@@ -1,7 +1,8 @@
-class_name RTGTheme
 extends RefCounted
 ## The overlay's look: its Theme, colors, line weights, icons and the
 ## styleboxes of its buttons, strips and section panels.
+
+const RTGTheme = preload("res://addons/render_tuner/src/ui/rtg_theme.gd")
 
 
 ## The tuner's accent (the active mode, the dialog's main button, the

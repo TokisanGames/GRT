@@ -1,5 +1,4 @@
 @tool
-class_name RTGScopes
 extends Control
 ## Video scopes of a viewport's image: luma waveform, RGB parade, vectorscope
 ## and histogram, side by side in a row centered at the bottom of this
@@ -9,6 +8,9 @@ extends Control
 ## The pixels are counted and the traces drawn by compute shaders after each
 ## frame (RenderingServer.frame_post_draw), so a scope shows the previous
 ## frame. This control only lays out the views.
+
+const RTGScopeView = preload("res://addons/render_tuner/src/ui/scopes/rtg_scope_view.gd")
+const RTGScopesGPU = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes_gpu.gd")
 
 ## The scopes, in display order.
 const IDS: Array[String] = ["waveform", "parade", "vector", "histogram"]

@@ -15,6 +15,9 @@
 class_name XeGTAOEffect
 extends CompositorEffect
 
+const RTGAOApplyMSAA = preload("res://addons/render_tuner/src/modules/shared/ao_apply_msaa.gd")
+const RTGAOTemporal = preload("res://addons/render_tuner/src/modules/shared/ao_temporal.gd")
+
 enum ApplyMode { MATERIALS, MULTIPLY }
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
 

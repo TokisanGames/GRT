@@ -1,4 +1,3 @@
-class_name RTGLayers
 extends RefCounted
 ## Where tuned values are kept, per panel section: a Global layer for every
 ## scene, a Scene layer for the current scene, and the comparison's slots
@@ -31,6 +30,13 @@ extends RefCounted
 ## Values are kept here and written by flush(): at once with autosave on, on
 ## Save otherwise. The store keeps what is on disk, so the overlay's own
 ## preferences, saved at once, never write unsaved tuning with them.
+
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 const GLOBAL: String = RTGConfigStore.GLOBAL_SECTION
 ## The ini sections of the old whole-look profiles.

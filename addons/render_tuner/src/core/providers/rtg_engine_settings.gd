@@ -1,9 +1,10 @@
-class_name RTGEngineSettings
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Engine-wide frame pacing settings with live getters and setters: the FPS
 ## cap (Engine.max_fps) and the main window's vsync mode. Both are readable,
 ## so their starting value is the live state; defaults are the project
 ## settings the engine starts from. Routed into the performance section.
+
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
 
 const ENTRIES: Array[Dictionary] = [
 	{"key": "max_fps", "path": "application/run/max_fps", "label": "FPS Cap (0 = none)",

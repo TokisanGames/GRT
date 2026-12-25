@@ -1,4 +1,3 @@
-class_name RTGEffects
 extends Node
 ## Owns effect-family selection. Families are the unit of choice — "ao",
 ## "gi", or a section a module names — and each family holds selectable members: the built-ins
@@ -20,6 +19,12 @@ extends Node
 ## member's effect and detaches switched-away ones; Core re-points the host's
 ## camera (scene changes, session open and close, late host cameras) and the
 ## attached effects move with it.
+
+const RTGCompositorHost = preload("res://addons/render_tuner/src/core/effects/rtg_compositor_host.gd")
+const RTGLayout = preload("res://addons/render_tuner/src/core/settings/rtg_layout.gd")
+const RTGModuleProvider = preload("res://addons/render_tuner/src/core/providers/rtg_module_provider.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## Emitted after the operator (or a restore) changes a family's selection.
 signal selection_changed(family: String)

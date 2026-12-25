@@ -1,4 +1,3 @@
-class_name RTGTuner
 extends Node
 ## The in-game tuner session, created on demand by the RTG autoload when the
 ## operator presses the overlay hotkey. There is no scene node to add: a host
@@ -23,6 +22,20 @@ extends Node
 ## panel/HUD use Godot's built-in default theme so a host project theme cannot
 ## restyle them. Hotkeys are raw physical keycodes — the host InputMap is
 ## neither used nor modified, and quitting the game stays the host's job.
+
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
+const RTGHistory = preload("res://addons/render_tuner/src/session/rtg_history.gd")
+const RTGHud = preload("res://addons/render_tuner/src/ui/rtg_hud.gd")
+const RTGInputShim = preload("res://addons/render_tuner/src/session/rtg_input_shim.gd")
+const RTGPanel = preload("res://addons/render_tuner/src/ui/rtg_panel.gd")
+const RTGScene = preload("res://addons/render_tuner/src/core/rtg_scene.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGTheme = preload("res://addons/render_tuner/src/ui/rtg_theme.gd")
+const RTGWidgets = preload("res://addons/render_tuner/src/ui/rtg_widgets.gd")
 
 ## Never put the tuner UI below this canvas layer. It is raised above the
 ## highest existing game CanvasLayer so the panel always gets input first.

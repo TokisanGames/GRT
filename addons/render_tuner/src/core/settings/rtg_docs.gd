@@ -1,4 +1,3 @@
-class_name RTGDocs
 extends RefCounted
 ## Descriptions for the panel's tooltips.
 ##
@@ -207,4 +206,3 @@ static func to_plain(text: String) -> String:
 		if not clean.is_empty():
 			paragraphs.append(clean)
 	return "\n".join(paragraphs)
-

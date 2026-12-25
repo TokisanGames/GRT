@@ -1,4 +1,3 @@
-class_name RTGSettings
 extends RefCounted
 ## The keyed settings facade over the provider catalog: get_value(section,
 ## key) / set_value / reset. The model is "live reads + explicit overrides +
@@ -17,6 +16,16 @@ extends RefCounted
 ##   adopted host values are never saved and untouched tuning writes nothing.
 ##
 ## reset(section, key) removes the override and writes the baseline back.
+
+const RTGEngineSettings = preload("res://addons/render_tuner/src/core/providers/rtg_engine_settings.gd")
+const RTGGroupProvider = preload("res://addons/render_tuner/src/core/providers/rtg_group_provider.gd")
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGProjectSettings = preload("res://addons/render_tuner/src/core/providers/rtg_project_settings.gd")
+const RTGPropertyEnum = preload("res://addons/render_tuner/src/core/providers/rtg_property_enum.gd")
+const RTGRenderingServer = preload("res://addons/render_tuner/src/core/providers/rtg_rendering_server.gd")
+const RTGSettingsCatalog = preload("res://addons/render_tuner/src/core/settings/rtg_settings_catalog.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## Any operator-visible change (not emitted while restoring).
 signal settings_changed

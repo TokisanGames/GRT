@@ -20,6 +20,10 @@ extends EditorPlugin
 ## before these entries existed — or one where they were removed manually —
 ## is repaired.
 
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
+
 const AUTOLOAD_NAME: String = "RTG"
 ## The leading "*" marks the autoload as an enabled singleton in
 ## project.godot (what the editor's UI writes).

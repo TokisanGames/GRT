@@ -1,5 +1,4 @@
-class_name RTGIntegrationProvider
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Settings of a third-party plugin's node (Sky3D, a weather system, ...),
 ## built from a plain-data spec so a plugin can register with RTG without
 ## depending on any RTG class. RTG ships specs for plugins it knows (see
@@ -28,6 +27,10 @@ extends RTGSettingsProvider
 ## The provider binds to one instance of `class` (the autoload picks it from
 ## the event-fed node index, preferring one inside the current level). With no
 ## instance bound its rows are hidden and its sections unavailable.
+
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## Emitted when one of the spec's retarget signals fires on the bound node.
 signal retarget_requested

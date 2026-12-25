@@ -1,4 +1,3 @@
-class_name RTGHistory
 extends RefCounted
 ## The tuner session's undo / redo stacks (Ctrl+Z / Ctrl+Shift+Z). An entry
 ## is one change: a setting ({kind: "setting", section, key, old, new}) or an

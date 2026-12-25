@@ -18,6 +18,18 @@ extends Node
 ## user's scene. If the editor plugin has been disabled, this autoload
 ## early-exits: a stale entry in an exported project then does nothing.
 
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGLayers = preload("res://addons/render_tuner/src/core/storage/rtg_layers.gd")
+const RTGNodeIndex = preload("res://addons/render_tuner/src/core/rtg_node_index.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGScene = preload("res://addons/render_tuner/src/core/rtg_scene.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGTuner = preload("res://addons/render_tuner/src/session/rtg_tuner.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+
 ## Plugin version, mirrored from plugin.cfg's `version` — bump both together.
 ## Read-only by design, for hosts that want to show or check it.
 @export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY)

@@ -1,5 +1,4 @@
 @tool
-class_name RTGPrefs
 extends RefCounted
 ## The tuner overlay's own preferences, stored in the ini's [global]
 ## settings.rtg dict — pause_game, apply_at_start, persist, export_overlay, the

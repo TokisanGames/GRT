@@ -1,5 +1,4 @@
 @tool
-class_name RTGScopeView
 extends Control
 ## One video scope: a black frame with an orange graticule and the trace
 ## texture RTGScopesGPU draws. Levels are 0-100% of the encoded (sRGB) value.

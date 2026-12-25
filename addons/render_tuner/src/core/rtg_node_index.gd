@@ -1,4 +1,3 @@
-class_name RTGNodeIndex
 extends RefCounted
 ## The few nodes RTG resolves its targets from, kept current by tree events so
 ## Core never searches the game's tree. A large game holds 100k+ nodes, nearly
@@ -13,6 +12,8 @@ extends RefCounted
 ## Indexed: cameras, WorldEnvironments, directional lights, SubViewports,
 ## CanvasLayers, VoxelGIs, reflection probes, and nodes of any class an integration asked to be bound to
 ## (by native class or global script class name, e.g. "Sky3D").
+
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 var cameras: Array[Camera3D] = []
 var environments: Array[WorldEnvironment] = []

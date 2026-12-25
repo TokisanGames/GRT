@@ -1,4 +1,3 @@
-class_name RTGScene
 extends RefCounted
 ## Core's single resolved view of the host game: the level root, the viewport
 ## that renders the game's 3D, the game's own camera, the camera that renders
@@ -13,6 +12,8 @@ extends RefCounted
 ## event-fed RTGNodeIndex. It is read-only: nothing is created in the host
 ## scene; the environment fallback may create the world's in-memory
 ## Environment, which the engine would create anyway.
+
+const RTGNodeIndex = preload("res://addons/render_tuner/src/core/rtg_node_index.gd")
 
 ## The event-fed node index everything is resolved from (owned by Core).
 var index: RTGNodeIndex

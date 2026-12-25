@@ -1,4 +1,3 @@
-class_name RTGCompositorHost
 extends RefCounted
 ## Keeps RTG's compositor effects attached to the camera that renders the
 ## view. The effects model decides WHICH effects are active (attach/detach);

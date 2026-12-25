@@ -1,5 +1,4 @@
 @tool
-class_name RTGConfigStore
 extends RefCounted
 ## Persistence for Render Tuner settings: a single rtg_config.ini holding a
 ## [global] section plus one section per scene, keyed by the scene file path
@@ -23,6 +22,9 @@ extends RefCounted
 ##
 ## A failed write (e.g. the file is locked) keeps the store dirty, so the
 ## change is retried on the next save instead of being silently dropped.
+
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+
 const FILE_NAME: String = "rtg_config.ini"
 const GLOBAL_SECTION: String = "global"
 const SETTINGS_KEY: String = "settings"

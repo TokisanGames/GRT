@@ -1,5 +1,4 @@
 @tool
-class_name RTGAOTemporal
 extends RefCounted
 ## AO-only temporal accumulation for the AO effects: blends each frame's
 ## occlusion into a history reprojected by the camera's motion (see

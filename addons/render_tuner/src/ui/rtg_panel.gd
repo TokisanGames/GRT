@@ -1,4 +1,3 @@
-class_name RTGPanel
 extends PanelContainer
 ## Right-hand settings panel. Generic by design: it renders whatever the
 ## settings schema exposes — sections in priority order, each optionally with
@@ -10,6 +9,20 @@ extends PanelContainer
 ## a member also activates it. Clicking a value row's label resets it to the
 ## default; a row whose value differs from that default shows its label in
 ## italics.
+
+const RTGDocs = preload("res://addons/render_tuner/src/core/settings/rtg_docs.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
+const RTGLayers = preload("res://addons/render_tuner/src/core/storage/rtg_layers.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
+const RTGTheme = preload("res://addons/render_tuner/src/ui/rtg_theme.gd")
+const RTGTuner = preload("res://addons/render_tuner/src/session/rtg_tuner.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+const RTGWidgets = preload("res://addons/render_tuner/src/ui/rtg_widgets.gd")
 
 var _effects: RTGEffects
 var _toggles: RTGSceneToggles

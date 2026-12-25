@@ -1,9 +1,11 @@
-class_name RTGHud
 extends Label
 ## Performance monitors: smoothed FPS, GPU frame time (via RenderingDevice
 ## timestamp markers, read back a couple of frames late) and the video memory
 ## Godot has allocated. Shown on one line under the panel's title while the
 ## panel is open (dock()), or on its own in the top right corner (float_corner()).
+
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
 
 const MARKER_NAME: String = "rtg_frame"
 

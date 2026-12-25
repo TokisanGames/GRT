@@ -20,6 +20,9 @@ extends CompositorEffect
 ## (Shader Model 6.7 class) when running on the D3D12 backend; the Vulkan
 ## backend is unaffected. See design_notes.md (§7).
 
+const RTGAOApplyMSAA = preload("res://addons/render_tuner/src/modules/shared/ao_apply_msaa.gd")
+const RTGAOTemporal = preload("res://addons/render_tuner/src/modules/shared/ao_temporal.gd")
+
 enum ApplyMode { MATERIALS, MULTIPLY }
 
 const CONTEXT: StringName = &"cortao"

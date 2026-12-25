@@ -1,4 +1,3 @@
-class_name RTGSky3D
 extends RefCounted
 ## Built-in integration spec for Sky3D (a WorldEnvironment subclass that owns
 ## the sky, sun and moon lights, exposure and ambient light). Its rows are

@@ -1,4 +1,3 @@
-class_name RTGLayout
 extends RefCounted
 ## The hand-written layer over the generated rows. Interfaces enumerate rows
 ## from the engine; this table hides the useless ones, renames, reorders and
@@ -9,6 +8,8 @@ extends RefCounted
 ## -> ui -> rows, with the same four keys plus "sections" (an Array of section
 ## ids shown first, in that order). It is merged over this one: its hidden
 ## list adds to this one, its labels / move / order win per entry.
+
+const RTGRoutes = preload("res://addons/render_tuner/src/core/settings/rtg_routes.gd")
 
 ## The display sections in rendering-pipeline order, top to bottom: id ->
 ## name and priority. Render resolution first, then the scene content (detail,

@@ -1,4 +1,3 @@
-class_name RTGSchemaBuilder
 extends RefCounted
 ## Builds setting schema entries from engine introspection (ClassDB property
 ## lists), so built-in sections never hand-maintain types or ranges and newer

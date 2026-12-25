@@ -1,7 +1,8 @@
-class_name RTGWidgets
 extends RefCounted
 ## The overlay's building blocks: named nodes, tooltips, header buttons,
 ## captioned groups and the generic setting rows (label, control, readout).
+
+const RTGTheme = preload("res://addons/render_tuner/src/ui/rtg_theme.gd")
 
 
 ## Node name suffix per control class: every node RTG builds is named

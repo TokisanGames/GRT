@@ -1,4 +1,3 @@
-class_name RTGSettingsCatalog
 extends RefCounted
 ## Registry that merges the engine interfaces' contributions into the
 ## combined schema the panel displays. It knows nothing about any specific
@@ -14,6 +13,9 @@ extends RefCounted
 ## Display priorities default to whatever the creating interface declared,
 ## adjusted to the next free slot on collision, and are overridden by the
 ## persisted ui meta (rtg_config) so a future reorder UI only edits that.
+
+const RTGLayout = preload("res://addons/render_tuner/src/core/settings/rtg_layout.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
 
 var _providers: Array[RTGSettingsProvider] = []
 ## source id -> provider (the facade's keyed API resolves rows to these).

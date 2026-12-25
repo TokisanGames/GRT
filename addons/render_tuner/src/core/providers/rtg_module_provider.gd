@@ -1,5 +1,4 @@
-class_name RTGModuleProvider
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Engine interface for one discovered module effect (XeGTAO, CORTAO, ...).
 ## Reads and writes route through the module's own contract — get()/get_schema()
 ## for reads, apply_setting() for writes (which clamps and rebuilds pipelines
@@ -13,6 +12,9 @@ extends RTGSettingsProvider
 ## persisted for the inactive ones too. The module instance itself is the
 ## live target: its baseline is the state it is constructed with, which is
 ## also what a reset restores.
+
+const RTGDocs = preload("res://addons/render_tuner/src/core/settings/rtg_docs.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 var module: CompositorEffect
 ## The family member this module belongs to (also its scope id and section

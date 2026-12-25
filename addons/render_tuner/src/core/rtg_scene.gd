@@ -3,7 +3,7 @@ extends RefCounted
 ## that renders the game's 3D, the game's own camera, the camera that renders
 ## right now (the session's fly camera while one is open), and the
 ## environment, sun and directional lights that view uses. The autoload owns
-## the only instance and re-resolves it on tree events (RTGAutoload.retarget);
+## the only instance and re-resolves it on tree events (RTGCore.retarget);
 ## every consumer — settings providers, effects, scene toggles, the session —
 ## reads its targets from here instead of resolving its own.
 ##
@@ -17,7 +17,7 @@ const RTGNodeIndex = preload("res://addons/render_tuner/src/core/rtg_node_index.
 
 ## The event-fed node index everything is resolved from (owned by Core).
 var index: RTGNodeIndex
-## Set by RTGAutoload.apply_scene() for games that load levels themselves
+## Set by RenderTuner.apply_scene() (through RTGCore) for games that load levels themselves
 ## (custom scene loaders): the node that is "the level". When unset or freed,
 ## the tree's current scene is the level.
 var level_override: Node

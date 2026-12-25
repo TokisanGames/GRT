@@ -251,9 +251,9 @@ func setup(effects: RTGEffects, toggles: RTGSceneToggles, camera: Camera3D,
 ## the keyboard-command footer. Called by RTGTuner right after setup().
 func setup_tuner(tuner: RTGTuner) -> void:
 	_tuner = tuner
-	_settings = tuner.autoload.settings
-	_prefs = tuner.autoload.prefs
-	_title_label.text += "   v" + _tuner.autoload.version
+	_settings = tuner.core.settings
+	_prefs = tuner.core.prefs
+	_title_label.text += "   v" + RenderTuner.VERSION
 	_close_button.visible = true
 	_build_clear_all()
 	_build_session_bar()
@@ -365,7 +365,7 @@ func _build_clear_all() -> void:
 	_clear_all_button.pressed.connect(func() -> void:
 		_clear_scene_button.visible = _tuner.has_scene_section()
 		_clear_scene_button.text = "Clear Scene %s" % _tuner.scene_label()
-		_clear_compare_button.visible = not _tuner.autoload.layers.compared().is_empty()
+		_clear_compare_button.visible = not _tuner.core.layers.compared().is_empty()
 		_clear_all_dialog.reset_size()
 		_clear_all_dialog.popup_centered())
 	_clear_layer_dialog = _dialog("Clear Layer", "Reset Section", "")
@@ -491,7 +491,7 @@ func _build_layer_controls() -> void:
 				+ "or its Global values (back to the project settings), or set it to defaults.") % title
 		clear.pressed.connect(func() -> void:
 			_clear_layer_section = section_id
-			var scene: bool = _tuner.autoload.layers.layer(section_id) == "scene"
+			var scene: bool = _tuner.core.layers.layer(section_id) == "scene"
 			_clear_layer_scene.visible = scene
 			_clear_layer_global.visible = not scene
 			_clear_layer_defaults.visible = not scene
@@ -552,7 +552,7 @@ func _build_compare_bar() -> void:
 				+ "The %d key loads it, Ctrl+%d saves into it.") \
 				% [slot, slot, slot]
 		button.pressed.connect(func() -> void:
-			var layers: RTGLayers = _tuner.autoload.layers
+			var layers: RTGLayers = _tuner.core.layers
 			if Input.is_key_pressed(KEY_ALT):
 				_tuner.erase_slot(slot)
 			elif Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) \
@@ -579,7 +579,7 @@ func _build_compare_bar() -> void:
 func refresh_compare() -> void:
 	if _tuner == null or _compare_box == null:
 		return
-	var compared: Array[String] = _tuner.autoload.layers.compared()
+	var compared: Array[String] = _tuner.core.layers.compared()
 	var anchor: int = _compare_box.get_index() + 1
 	for section_id: String in _section_nodes:
 		var nodes: Dictionary = _section_nodes[section_id]
@@ -641,7 +641,7 @@ func refresh_slot_times() -> void:
 func refresh_layers() -> void:
 	if _tuner == null:
 		return
-	var layers: RTGLayers = _tuner.autoload.layers
+	var layers: RTGLayers = _tuner.core.layers
 	var has_scene: bool = _tuner.has_scene_section()
 	for section_id: String in _layer_controls:
 		var controls: Dictionary = _layer_controls[section_id]

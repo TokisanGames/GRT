@@ -3,7 +3,7 @@ extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## built from a plain-data spec so a plugin can register with RTG without
 ## depending on any RTG class. RTG ships specs for plugins it knows (see
 ## src/integrations/); any other plugin can pass its own to
-## `RTG.register_integration(spec)`.
+## `RenderTuner.register_integration(spec)`.
 ##
 ## Spec keys:
 ##   id: String            — settings source id (the ini sub-section)

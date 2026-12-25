@@ -4,7 +4,7 @@ extends EditorPlugin
 ##
 ## Activating the plugin (Project Settings > Plugins) wires the project up
 ## for drop-in use, with zero scene changes required:
-##  - registers the `RTG` autoload (`rtg_autoload.gd`), which applies
+##  - registers the `RTG` autoload (`core/rtg_core.gd`), which applies
 ##    rtg_config.ini as scenes load, owns the shared effects / scene toggles /
 ##    render options, and opens the in-game tuner overlay on its hotkey.
 ##    While the game runs it consumes nothing.
@@ -27,7 +27,7 @@ const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd
 const AUTOLOAD_NAME: String = "RTG"
 ## The leading "*" marks the autoload as an enabled singleton in
 ## project.godot (what the editor's UI writes).
-const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/rtg_autoload.gd"
+const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/core/rtg_core.gd"
 ## Shared 1x1 white default texture for both modules' shader globals.
 const WHITE_TEXTURE: String = "res://addons/render_tuner/shared/white.png"
 const SHADER_GLOBALS: Dictionary = {

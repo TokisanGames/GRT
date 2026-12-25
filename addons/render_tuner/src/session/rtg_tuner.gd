@@ -24,6 +24,7 @@ extends Node
 ## neither used nor modified, and quitting the game stays the host's job.
 
 const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGCore = preload("res://addons/render_tuner/src/core/rtg_core.gd")
 const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
 const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
 const RTGHistory = preload("res://addons/render_tuner/src/session/rtg_history.gd")
@@ -41,9 +42,9 @@ const RTGWidgets = preload("res://addons/render_tuner/src/ui/rtg_widgets.gd")
 ## highest existing game CanvasLayer so the panel always gets input first.
 const UI_LAYER_MIN: int = 64
 
-## The RTG autoload that owns this session. Set before the node enters the
+## The RTG core that owns this session. Set before the node enters the
 ## tree; provides the shared providers and the ini store.
-var autoload: RTGAutoload
+var core: RTGCore
 ## Autosave: when false, changes are kept in memory until Save (Ctrl+S)
 ## writes them to rtg_config.ini. Seeded from the overlay's persist
 ## preference at open; tools may also set it directly without touching the
@@ -122,10 +123,10 @@ func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	# Core owns the resolved view; refresh it so the game's camera and
 	# viewport are current (the game's camera may live in a SubViewport).
-	scene = autoload.scene
-	autoload.retarget()
+	scene = core.scene
+	core.retarget()
 	_prev_camera = scene.host_camera
-	persist = bool(autoload.prefs.get_value("persist", true))
+	persist = bool(core.prefs.get_value("persist", true))
 	# The fly camera starts where the game's view is right now: transform, FOV
 	# and render setup copied from whatever camera is current at open, and it
 	# lives in the viewport that actually shows the game's 3D. Core then
@@ -134,18 +135,18 @@ func _ready() -> void:
 	scene.session_camera = camera
 	scene.camera_override = camera
 	_wire_camera()
-	autoload.retarget()
+	core.retarget()
 	_flying = true
-	effects = autoload.effects
-	toggles = autoload.toggles
+	effects = core.effects
+	toggles = core.toggles
 
 	_create_ui_layer()
 	_build_ui.call_deferred()
 
 	effects.selection_changed.connect(_queue_save)
 	toggles.feature_state_changed.connect(_on_feature_state_changed)
-	autoload.settings.settings_changed.connect(_queue_save)
-	autoload.settings.value_changed.connect(_on_value_changed)
+	core.settings.settings_changed.connect(_queue_save)
+	core.settings.value_changed.connect(_on_value_changed)
 	_effect_selection = effects.serialize()
 	effects.selection_changed.connect(_on_selection_changed)
 
@@ -160,7 +161,7 @@ func _ready() -> void:
 ## True while the "Pause the game" preference is on (the default). Off, the
 ## game keeps running under the overlay, with its own pause state and camera.
 func pauses_game() -> bool:
-	return bool(autoload.prefs.get_value("pause_game", true))
+	return bool(core.prefs.get_value("pause_game", true))
 
 
 ## True while the session renders through its fly camera (the game paused);
@@ -286,7 +287,7 @@ func _exit_tree() -> void:
 	if scene != null:
 		scene.camera_override = null
 		scene.session_camera = null
-		autoload.retarget()
+		core.retarget()
 	get_tree().paused = _was_paused
 	Input.set_mouse_mode(_prev_mouse_mode)
 	_mouse_captured = false
@@ -295,13 +296,13 @@ func _exit_tree() -> void:
 	# the store keeps its dirty state until a save succeeds).
 	if _save_queued:
 		_save()
-	elif autoload.store != null:
-		autoload.store.save()
+	elif core.store != null:
+		core.store.save()
 
 
 ## The operator asked to close (X button). The autoload owns the lifecycle.
 func request_close() -> void:
-	autoload.close_tuner()
+	core.close_tuner()
 
 
 ## Re-points the tuner at the scene's live environment, sun and root after a
@@ -314,7 +315,7 @@ func _refresh_scene_refs() -> bool:
 	if flying():
 		attrs_changed = camera.sync_from_host(scene.host_camera)
 		scene.camera_override = camera
-	var changed: bool = autoload.retarget()
+	var changed: bool = core.retarget()
 	if scopes != null:
 		scopes.source = scene.viewport
 	if changed and panel != null:
@@ -364,7 +365,7 @@ func _build_ui() -> void:
 	panel.name = "RTGPanel"
 	panel.theme = _default_theme
 	_ui_layer.add_child(panel, true)
-	panel.setup(effects, toggles, camera, scene.sun, autoload.settings)
+	panel.setup(effects, toggles, camera, scene.sun, core.settings)
 	panel.setup_tuner(self)
 	hud = RTGHud.new()
 	hud.name = "RTGHud"
@@ -379,7 +380,7 @@ func _build_ui() -> void:
 	# Under the panel and the HUD: the zebra stripes must not cover them.
 	_ui_layer.move_child(scopes, panel.get_index())
 	_apply_scope_prefs()
-	autoload.prefs.prefs_changed.connect(func(key: String) -> void:
+	core.prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "scopes" or key == "zebra" or key.begins_with("scope_"):
 			_apply_scope_prefs()
 			set_view(view)
@@ -436,10 +437,10 @@ func next_view() -> View:
 
 
 func _apply_scope_prefs() -> void:
-	scopes.shown = bool(autoload.prefs.get_value("scopes", false))
-	scopes.zebra = bool(autoload.prefs.get_value("zebra", false))
+	scopes.shown = bool(core.prefs.get_value("scopes", false))
+	scopes.zebra = bool(core.prefs.get_value("zebra", false))
 	for id: String in RTGScopes.IDS:
-		scopes.set_scope(id, bool(autoload.prefs.get_value("scope_" + id, true)))
+		scopes.set_scope(id, bool(core.prefs.get_value("scope_" + id, true)))
 
 
 ## Keeps the tuner UI layer's VALUE above every game CanvasLayer in the root
@@ -499,7 +500,7 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_F11:
 			_toggle_fullscreen()
 		KEY_P:
-			autoload.prefs.set_value("pause_game", not pauses_game())
+			core.prefs.set_value("pause_game", not pauses_game())
 		KEY_F12, KEY_X:  # X: the same, within reach of the fly keys.
 			set_view(next_view())
 		KEY_ESCAPE:
@@ -518,9 +519,9 @@ func handle_key(event: InputEvent) -> bool:
 		KEY_C:
 			toggles.toggle_color()
 		KEY_Z:
-			autoload.prefs.set_value("zebra", not bool(autoload.prefs.get_value("zebra", false)))
+			core.prefs.set_value("zebra", not bool(core.prefs.get_value("zebra", false)))
 		KEY_V:
-			autoload.prefs.set_value("scopes", not bool(autoload.prefs.get_value("scopes", false)))
+			core.prefs.set_value("scopes", not bool(core.prefs.get_value("scopes", false)))
 		KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			# Ctrl+number saves the compared sections into the profile, as
 			# Ctrl+click on its button does.
@@ -529,10 +530,10 @@ func handle_key(event: InputEvent) -> bool:
 			else:
 				load_slot(event.physical_keycode - KEY_0)
 		KEY_TAB:
-			var slots: Array[int] = autoload.layers.used_slots()
+			var slots: Array[int] = core.layers.used_slots()
 			if not slots.is_empty():
 				# Tab: next slot with values, Shift+Tab: previous.
-				var index: int = slots.find(autoload.layers.active_slot())
+				var index: int = slots.find(core.layers.active_slot())
 				var next: int
 				if index < 0:
 					next = slots[-1] if event.shift_pressed else slots[0]
@@ -588,7 +589,7 @@ func capture_hotkey_key(event: InputEventKey) -> void:
 			+ (2 if event.alt_pressed else 0) \
 			+ (4 if event.shift_pressed else 0) \
 			+ (8 if event.meta_pressed else 0)
-	autoload.prefs.set_hotkey(event.physical_keycode, mods)
+	core.prefs.set_hotkey(event.physical_keycode, mods)
 	if panel != null:
 		panel.refresh_hotkey_label()
 
@@ -641,12 +642,12 @@ func _on_feature_state_changed() -> void:
 ## unless RTG is hidden, which keeps the view clean.
 func load_slot(slot: int) -> void:
 	var quiet: bool = view == View.HIDDEN
-	if autoload.layers.compared().is_empty():
+	if core.layers.compared().is_empty():
 		if not quiet:
 			show_message("Nothing to compare")
 		return
 	_clearing = true
-	var loaded: bool = autoload.layers.load_slot(slot)
+	var loaded: bool = core.layers.load_slot(slot)
 	_clearing = false
 	if not loaded:
 		if not quiet:
@@ -660,10 +661,10 @@ func load_slot(slot: int) -> void:
 ## Saves every compared section's current values into `slot` (a click on an
 ## empty slot, Ctrl+click or Ctrl+number on any).
 func save_slot(slot: int) -> void:
-	if autoload.layers.compared().is_empty():
+	if core.layers.compared().is_empty():
 		show_message("Nothing to compare")
 		return
-	autoload.layers.save_slot(slot)
+	core.layers.save_slot(slot)
 	slot_gpu.erase(slot)
 	show_message("Saved profile %d" % slot)
 	_after_layers_changed()
@@ -671,9 +672,9 @@ func save_slot(slot: int) -> void:
 
 ## Empties comparison slot `slot` (Alt+click).
 func erase_slot(slot: int) -> void:
-	if not autoload.layers.has_slot(slot):
+	if not core.layers.has_slot(slot):
 		return
-	autoload.layers.erase_slot(slot)
+	core.layers.erase_slot(slot)
 	slot_gpu.erase(slot)
 	show_message("Erased profile %d" % slot)
 	_queue_save()
@@ -683,8 +684,8 @@ func erase_slot(slot: int) -> void:
 
 ## Adds `section` to the comparison or takes it out.
 func set_compared(section: String, on: bool) -> void:
-	autoload.layers.set_compared(section, on)
-	if autoload.layers.compared().is_empty():
+	core.layers.set_compared(section, on)
+	if core.layers.compared().is_empty():
 		slot_gpu.clear()
 	else:
 		for slot: int in slot_gpu.keys():
@@ -698,12 +699,12 @@ func set_compared(section: String, on: bool) -> void:
 ## is recorded (and kept current while it stays).
 func _time_slot(delta: float) -> void:
 	_timing_check += delta
-	if _timing_check < 0.25 or hud == null or autoload.layers == null:
+	if _timing_check < 0.25 or hud == null or core.layers == null:
 		return
 	_timed_since += _timing_check
 	_timing_check = 0.0
-	var slot: int = autoload.layers.selected_slot() \
-			if not autoload.layers.compared().is_empty() else -1
+	var slot: int = core.layers.selected_slot() \
+			if not core.layers.compared().is_empty() else -1
 	if slot != _timed_slot:
 		_timed_slot = slot
 		_timed_since = 0.0
@@ -720,7 +721,7 @@ func _time_slot(delta: float) -> void:
 ## Shows and edits `section` from its Global or Scene layer.
 func select_layer(section: String, which: String) -> void:
 	_clearing = true
-	autoload.layers.select_layer(section, which)
+	core.layers.select_layer(section, which)
 	_clearing = false
 	_after_layers_changed()
 
@@ -729,7 +730,7 @@ func select_layer(section: String, which: String) -> void:
 ## Global, Global to the game's own values.
 func clear_layer(section: String) -> void:
 	_clearing = true
-	autoload.layers.clear_layer(section)
+	core.layers.clear_layer(section)
 	_clearing = false
 	_after_layers_changed()
 
@@ -738,7 +739,7 @@ func clear_layer(section: String) -> void:
 ## restores), in its selected layer. The effect selection stays.
 func set_section_defaults(section: String) -> void:
 	_clearing = true
-	var settings: RTGSettings = autoload.settings
+	var settings: RTGSettings = core.settings
 	for row: Dictionary in settings.get_rows(section):
 		var value: Variant = settings.get_default(row["source"], row["key"])
 		if value != null and not settings.row_hidden(row):
@@ -779,7 +780,7 @@ func _apply_history(entry: Dictionary, value: Variant) -> void:
 	if entry["kind"] == "effect":
 		effects.set_effect(entry["family"], value)
 	else:
-		autoload.settings.set_value(entry["section"], entry["key"], value)
+		core.settings.set_value(entry["section"], entry["key"], value)
 	_applying_history = false
 	if panel != null:
 		panel.refresh_values()
@@ -797,21 +798,21 @@ func _queue_save(_detail: Variant = null) -> void:
 
 func _save() -> void:
 	_save_queued = false
-	if effects == null or toggles == null or autoload.settings == null \
-			or autoload.store == null:
+	if effects == null or toggles == null or core.settings == null \
+			or core.store == null:
 		return
-	autoload.layers.capture()
+	core.layers.capture()
 	if persist:
-		autoload.layers.flush()
+		core.layers.flush()
 	if panel != null:
 		panel.refresh_layers()
 
 
 ## Writes every unsaved change to rtg_config.ini (Save, Ctrl+S).
 func save_now() -> void:
-	autoload.layers.capture()
-	var unsaved: bool = autoload.layers.has_unsaved()
-	autoload.layers.flush()
+	core.layers.capture()
+	var unsaved: bool = core.layers.has_unsaved()
+	core.layers.flush()
 	show_message("Saved" if unsaved else "Nothing to save")
 	if panel != null:
 		panel.refresh_layers()
@@ -820,14 +821,14 @@ func save_now() -> void:
 ## This scene's id for display: the scene file's name, or the id given to
 ## apply_scene().
 func scene_label() -> String:
-	var section: String = autoload.layers.scene_id
+	var section: String = core.layers.scene_id
 	return section.get_file() if section.begins_with("res://") else section
 
 
 ## True when this scene has its own config section (a scene with no file and
 ## no apply_scene() id saves into [global]).
 func has_scene_section() -> bool:
-	return autoload.layers.scene_id != RTGConfigStore.GLOBAL_SECTION
+	return core.layers.scene_id != RTGConfigStore.GLOBAL_SECTION
 
 
 ## Top-level clears (the title bar's reset): this scene's Scene layers, the
@@ -835,20 +836,20 @@ func has_scene_section() -> bool:
 ## undoable: starts a fresh history.
 func clear_scene() -> void:
 	_clearing = true
-	autoload.clear_scene()
+	core.clear_scene()
 	_clearing = false
 	_after_layers_changed()
 
 
 func clear_global() -> void:
 	_clearing = true
-	autoload.clear_global()
+	core.clear_global()
 	_clearing = false
 	_after_layers_changed()
 
 
 func clear_compare() -> void:
-	autoload.layers.clear_compare()
+	core.layers.clear_compare()
 	slot_gpu.clear()
 	if panel != null:
 		panel.refresh_compare()

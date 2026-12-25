@@ -1,23 +1,25 @@
 # Render Tuner
 
-Render Tuner for Godot (RTG) is a persistent run-time overlay tuner for the Godot renderer.
+Render Tuner for Godot (RTG) is a post production suite.
+
+It provides a persistent run-time overlay tuner and production grade film and game tools for the Godot renderer.
 
 Run in game, tune the renderer, and the config is saved and applied to future runs.
 
 
 ## Why Is It Needed?
 
-Godot rendering settings are spread all over the place: the Environment, Viewport, RenderingServer, Project Settings, and scene node parameters for cameras, lights, reflection probes, voxel gi, etc. Tuning a game's look means running the game while tweaking editor settings on another screen or window, hunting through disparate sections for settings, while moving your game camera around to explore the environment. It's unwieldly.
+Godot rendering settings are spread all over the place: the Environment, Viewport, RenderingServer, Project Settings, and scene node parameters for cameras, lights, reflection probes, voxel gi, etc. Tuning a game's look means running the game while tweaking editor settings on another screen or window, hunting through disparate sections for settings, while moving your game camera around to explore the environment. It's unwieldy.
 
-RTG allows you to work in a more professional workflow as a film colorist or VFX artist would with centralized access to all settings, and quick toggling between saved profiles so you can rapidly compare before and afters.
+RTG allows you to work in a more professional workflow as a film colorist or VFX artist would with centralized access to all settings, film and post production tools, and quick comparing between saved looks.
 
-Install the plugin, run the game, press the hotkey, and you get a free-fly camera and an overlay to tune all settings. Those settings are automatically saved and reloaded on future scene loads. When closed, RTG has no cost per frame.
+Install the plugin, run the game, press the hotkey, and you get a free-fly camera and an overlay to tune all settings. Those settings are automatically saved and reloaded on future scene loads. When closed and in export builds, RTG has virtually no cost per frame.
 
 
 ## Features
 
 * AO Implementations: CORTAO, XeGTAO
-* In-editor and in-game video scopes: waveform, RGB parade, vectorscope, histogram
+* Video scopes (waveform, RGB parade, vectorscope, histogram) and a zebra pattern
 * Runtime overlay to configure lighting & post effects
 * Persistent settings globally or per scene
 
@@ -33,7 +35,9 @@ RTG can be used to configure available built-in settings on any renderer.
 
 ### Optional Module Requirements
 
-The optional modules use the CompositorEffect, Compute, and the normal-roughness buffer available only in the Forward+ renderer. They do not work on Mobile or Compatibility.
+All modern NVidia and AMD _desktop_ cards and the newest Intel cards should work fine. Use Vulkan for older desktop cards.
+
+Mobile or Compatability renderers are unsupported as these modules use the CompositorEffect, Compute, and the normal-roughness buffer available only in the Forward+ renderer. 
 
 All Modules
 * Forward+ renderer (Vulkan or D3D12)
@@ -42,15 +46,13 @@ CORTAO + D3D12
 * Shader Model 6.7 with `Advanced Texture Ops`. Use Vulkan if not available.
 * GT 1030 (Pascal); AMD Vega 10 (Vega) / RX 5300 (RDNA); Intel Arc B570 (Xe2)
 
-All modern NVidia and AMD _desktop_ cards and the newest Intel cards should work fine. Use Vulkan for older desktop cards.
-
 
 ## Installation Instructions
 
-* Download the plugin and place `addons/render_tuner` in your project.
+* Download the plugin and place `addons/render_tuner` in your project folder.
 * Activate the plugin in Project Settings / Plugins. RTG registers itself as an autoload, and deregisters on deactivation.
 * Run your game or a scene.
-* Press the RTG activation key (Alt+\` by default). This pauses the game, provides a free-fly camera, and opens the RTG overlay. With Pause the game off in RTG Settings (or `P`), the game keeps running on its own camera instead.
+* Press the RenderTuner activation key (Alt+\` by default). This pauses the game, provides a free-fly camera, and opens the overlay.
 * Change settings as desired, which are automatically saved and loaded at start.
 
 
@@ -82,6 +84,7 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 | `P` | Toggle pausing the game while RTG is open |
 | `R` | Reset camera |
 | `1` ... `0` | Load a comparison slot into the compared sections |
+| `CTRL+1` ... `0` | Save selected sections into a comparison slot |
 | `Tab` / `SHIFT+TAB` | Rotate through the filled comparison slots |
 | `CTRL+S` | Save changes (when Autosave is off) |
 | `CTRL+Z` | Undo setting changes |
@@ -89,14 +92,15 @@ Press the overlay activation key (Alt+\` by default) to bring up the overlay. Th
 
 
 Note:
-* **Labels are clickable** and reset the slider to the project starting value.
+* **Labels are clickable.** They appear italic when non-default, clicking resets them.
+* **Values are clickable.** Click to edit.
 
 
 ## Renderer Support
 
 Availability of individual features depends on the renderer and Godot version:
 
-| Feature 				| Forward+ 	| Mobile 	| Compatibility	|
+| Feature 				| Forward+ 	| Mobile 	| Compatability	|
 | --- 					| --- 		| --- 		| --- 			|
 | Lighting				|			|			|				|
 | Lights/Shadows		| ✔️ 		| ✔️ 		| ✔️ 			|
@@ -130,31 +134,29 @@ Availability of individual features depends on the renderer and Godot version:
 | Zebra stripes			| ✔️ 		| ✔️ 		| ✔️ 			|
 
 
-
 ## Future Plans
 
-* Camera attributes (via sky3d) don't update while paused
 * Save snippets into named profiles (e.g. AO low, medium, high)
-* Do profiles per section - All, 0-9 ; or global/profile
 * Allow export of profiles
 * Review environment, expose reflection source, others
-* Use RT pumbing https://github.com/godotengine/godot/pull/99119
-* Clean up / move AO example shader
+* Use RT plumbing https://github.com/godotengine/godot/pull/99119
 * Save screenshots
 * Hotkeys by options
 * Expose editor shortcut key that spawns overlay
 * Save Camera, Sun settings, expand sun ranges
-* Disable autoload
 * CORTAO: Add support for shader model 6.6 workarounds (R32_SFLOAT packed buffer + UNORM LUT copies (upstream ships UNORM tables) + the RGBA8 filter path)
 * CORTAO: 16-bit option for more performance, less comptability
 * CORTAO: better filtering
 * CORTAO & XeGTAO: distance
-* Implement SSGI (+cortao) and/or new SSIL (+vbao)
+* Implement SSGI (+cortao) and/or new SSIL (+vbao), sharing pipelines like SSAO+SSIL does
 * holographic radiance cascades
 * Expose remaining Environment parameters (e.g. lut)
 * Add user profiles (overcast, sunny)
-* Add LUTs
-* Refine API
+* Bake all settings to env/project/etc so RTG can be removed and still work.
+* Add LUT selection
+* Color grading suite
+* Bake color to a LUT
+* LUT transition (API likely)
 * Look at compositor effects: https://github.com/DevPoodle/compositor-effect-library
 https://github.com/nekotogd/Raytracing_Godot4
 * Write compute shaders in godot https://godotengine.org/asset-library/asset/2415

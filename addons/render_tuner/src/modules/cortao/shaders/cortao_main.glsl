@@ -13,7 +13,7 @@ s32_r16 = "#define CORTAO_SAMPLE_COUNT 32\n#define CORTAO_RAY_COUNT 16";
 s32_r32 = "#define CORTAO_SAMPLE_COUNT 32\n#define CORTAO_RAY_COUNT 32";
 #[compute]
 // The #[versions] table above is the import-time permutation set: one entry per
-// (sample_count, ray_count) pair in CortaoEffect.AO_SCHEMA. Keep both in sync.
+// (sample_count, ray_count) pair in CORTAOEffect.AO_SCHEMA. Keep both in sync.
 //
 // CORTAO Reference Implementation v1.0.3
 //

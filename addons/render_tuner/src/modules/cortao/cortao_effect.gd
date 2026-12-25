@@ -1,6 +1,6 @@
 @tool
-class_name CortaoEffect
-extends CompositorEffect
+class_name CORTAOEffect
+extends RenderTunerModule
 ## CORTAO (Circular Occluder Ray-Traced Ambient Occlusion) for Godot's
 ## Forward+ renderer: a port of the CORTAO reference implementation v1.0.3
 ## (https://github.com/theagentd/CORTAO, MIT licence, Copyright (c) 2026
@@ -200,46 +200,45 @@ func _notification(what: int) -> void:
 ## "options" as the display names, in enum value order).
 const AO_SCHEMA: Array[Dictionary] = [
 	{"key": "apply_mode", "label": "Apply Mode", "type": "enum",
-		"options": ["Materials", "Multiply"], "default": ApplyMode.MULTIPLY},
+		"options": ["Materials", "Multiply"]},
 	{"key": "sample_count", "label": "Sample Count", "type": "enum",
-		"options": ["4", "8", "16", "32"], "values": [4, 8, 16, 32], "default": 16},
+		"options": ["4", "8", "16", "32"], "values": [4, 8, 16, 32]},
 	{"key": "ray_count", "label": "Ray Count", "type": "enum",
-		"options": ["8", "16", "32"], "values": [8, 16, 32], "default": 16},
+		"options": ["8", "16", "32"], "values": [8, 16, 32]},
 	{"key": "max_radius", "label": "Max Radius", "type": "float",
-		"min": 0.1, "max": 20.0, "step": 0.1, "default": 4.0},
+		"min": 0.1, "max": 20.0, "step": 0.1},
 	{"key": "max_screenspace_radius_height_ratio", "label": "Max Screen Radius", "type": "float",
-		"min": 0.05, "max": 0.5, "step": 0.01, "default": 0.2},
+		"min": 0.05, "max": 0.5, "step": 0.01},
 	{"key": "mip_bias", "label": "MIP Bias", "type": "float",
-		"min": -8.0, "max": 0.0, "step": 0.1, "default": -4.0},
+		"min": -8.0, "max": 0.0, "step": 0.1},
 	{"key": "max_slope_compensation", "label": "Slope Compensation", "type": "float",
-		"min": 1.0, "max": 8.0, "step": 0.1, "default": 4.0},
+		"min": 1.0, "max": 8.0, "step": 0.1},
 	{"key": "backface_threshold", "label": "Backface Threshold", "type": "float",
-		"min": 0.0, "max": 1.0, "step": 0.01, "default": 0.5},
+		"min": 0.0, "max": 1.0, "step": 0.01},
 	{"key": "backface_boost", "label": "Backface Boost", "type": "float",
-		"min": 0.0, "max": 1.0, "step": 0.01, "default": 0.0},
+		"min": 0.0, "max": 1.0, "step": 0.01},
 	{"key": "filter_depth_sensitivity", "label": "Filter Depth Sens.", "type": "float",
-		"min": 0.0, "max": 4096.0, "step": 1.0, "default": 512.0},
+		"min": 0.0, "max": 4096.0, "step": 1.0},
 	{"key": "filter_normal_sensitivity", "label": "Filter Normal Sens.", "type": "float",
-		"min": 0.0, "max": 1024.0, "step": 1.0, "default": 128.0},
+		"min": 0.0, "max": 1024.0, "step": 1.0},
 	{"key": "intensity", "label": "Intensity", "type": "float",
-		"min": 0.0, "max": 2.0, "step": 0.01, "default": 1.0},
+		"min": 0.0, "max": 2.0, "step": 0.01},
 	{"key": "fade_distance", "label": "Fade Distance", "type": "float",
-		"min": 0.0, "max": 1000.0, "step": 1.0, "default": 0.0},
+		"min": 0.0, "max": 1000.0, "step": 1.0},
 	{"key": "fade_length", "label": "Fade Length", "type": "float",
-		"min": 1.0, "max": 500.0, "step": 1.0, "default": 20.0},
+		"min": 1.0, "max": 500.0, "step": 1.0},
 	{"key": "denoiser", "label": "Denoiser", "type": "enum",
-		"options": ["Off", "Large", "Small"], "values": [Denoiser.OFF, Denoiser.LARGE, Denoiser.SMALL],
-		"default": Denoiser.LARGE},
+		"options": ["Off", "Large", "Small"], "values": [Denoiser.OFF, Denoiser.LARGE, Denoiser.SMALL]},
 	{"key": "denoise_passes", "label": "Filter Passes", "type": "int",
-		"min": 1, "max": 8, "default": 2},
+		"min": 1, "max": 8},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
-		"min": 0, "max": 1, "step": 1, "default": 0},
+		"min": 0, "max": 1, "step": 1},
 	{"key": "sample_noise", "label": "Sample Noise", "type": "enum",
-		"options": ["White", "Hilbert R2"], "default": SampleNoise.WHITE},
+		"options": ["White", "Hilbert R2"]},
 	{"key": "temporal_filter", "label": "Temporal Filter", "type": "bool",
-		"min": 0, "max": 1, "step": 1, "default": 1},
+		"min": 0, "max": 1, "step": 1},
 	{"key": "temporal_frames", "label": "Temporal Frames", "type": "int",
-		"min": 2, "max": 32, "default": 8},
+		"min": 2, "max": 32},
 ]
 
 

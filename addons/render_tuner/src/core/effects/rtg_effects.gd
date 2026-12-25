@@ -3,7 +3,7 @@ extends Node
 ## "gi", or a section a module names — and each family holds selectable members: the built-ins
 ## ("disabled", "ssao") plus one per discovered module under
 ## res://addons/render_tuner/src/modules/ (a directory whose script extends
-## CompositorEffect and speaks the schema/apply_setting contract, joining the
+## CompositorEffect and speaks RenderTunerModule's contract, usually by extending it, joining the
 ## family whose section name its get_section() returns; modules are optional
 ## and deletable).
 ##
@@ -110,7 +110,7 @@ func _add_builtin(family: String, id: String) -> void:
 
 
 ## Probes MODULES_DIR: one member per subdirectory whose .gd script extends
-## CompositorEffect and speaks the settings contract, added to the family whose
+## CompositorEffect and speaks RenderTunerModule's contract, added to the family whose
 ## section get_section() names (a new family for a new name). Registers each module's
 ## settings interface so its tuning survives selection switches and module
 ## state resets between runs.

@@ -199,7 +199,7 @@ sample-noise hook (`patch_main` in the generator). The
 generated files are checked against the repository; rerunning the generator
 without an upstream change must produce byte-identical output. If a new
 version adds or changes `AO_SCHEMA` permutations, update the `VERSIONS` table
-in the generator and keep it in sync with `CortaoEffect.AO_SCHEMA`.
+in the generator and keep it in sync with `CORTAOEffect.AO_SCHEMA`.
 
 ## Shared Godot limits
 

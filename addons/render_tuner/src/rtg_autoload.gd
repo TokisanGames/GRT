@@ -38,7 +38,7 @@ var settings: RTGSettings
 var effects: RTGEffects
 ## The shared scene toggles, created lazily on first use.
 var toggles: RTGSceneToggles
-## The overlay's own preferences (apply_at_start, persist, overlay_in_export,
+## The overlay's own preferences (apply_at_start, persist, export_overlay,
 ## hotkey). Stored in the ini's [global] settings.rtg dict.
 var prefs: RTGPrefs
 var store: RTGConfigStore
@@ -254,7 +254,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not prefs.matches_hotkey(key):
 		return
-	if RTGConfigStore.is_exported() and not bool(prefs.get_value("overlay_in_export", false)):
+	if RTGConfigStore.is_exported() and not bool(prefs.get_value("export_overlay", false)):
 		return  # Shipping build with the overlay disabled: ignore the hotkey.
 	if tuner == null:
 		open_tuner()
@@ -274,7 +274,7 @@ static func plugin_enabled() -> bool:
 func open_tuner() -> void:
 	if tuner != null or store == null:
 		return
-	if RTGConfigStore.is_exported() and not bool(prefs.get_value("overlay_in_export", false)):
+	if RTGConfigStore.is_exported() and not bool(prefs.get_value("export_overlay", false)):
 		return
 	tuner = RTGTuner.new()
 	tuner.name = "RTGTuner"

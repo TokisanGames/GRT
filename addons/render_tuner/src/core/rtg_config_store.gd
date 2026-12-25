@@ -38,8 +38,8 @@ var generation: int = 0
 
 func _init() -> void:
 	_path = _detect_path()
-	_migrate_legacy_file(_path)
-	_migrate_legacy_keys_in(_path)
+	_migrate_legacy_file(_path)  # Deprecated: remove after 2027-01-01.
+	_migrate_legacy_keys_in(_path)  # Deprecated: remove after 2027-01-01.
 	reload()
 
 
@@ -119,7 +119,7 @@ func reload() -> void:
 		# then the player's own saves on top, per key.
 		_merge_into(_config, "res://" + FILE_NAME)
 		_merge_into(_config, "user://" + FILE_NAME)
-	_migrate_legacy_keys(_config)
+	_migrate_legacy_keys(_config)  # Deprecated: remove after 2027-01-01.
 
 
 static func _merge_into(dest: ConfigFile, path: String) -> void:
@@ -158,12 +158,17 @@ func save() -> void:
 		return
 	_dirty = false
 
-# --- Deprecated: the config file's name before the rename -------------------
-# Godot Render Tuner (GRT) saved grt_config.ini, with the overlay's own
-# preferences under "grt". Remove this block in a later release.
+# --- Deprecated: remove after 2027-01-01 ------------------------------------
+# Upgrades configs saved before the rename: Godot Render Tuner (GRT) saved
+# grt_config.ini, with the overlay's own preferences under "grt", and
+# "overlay_in_export" for what is now "export_overlay". This block, its three
+# calls in _init() and reload(), and its checks in tools/headless_check.gd go
+# together.
 
 const LEGACY_FILE_NAME: String = "grt_config.ini"
 const LEGACY_PREFS_KEY: String = "grt"
+## Old preference names, and what they are called now.
+const LEGACY_PREF_NAMES: Dictionary = {"overlay_in_export": "export_overlay"}
 
 
 ## Renames a grt_config.ini beside `path` to rtg_config.ini, unless that
@@ -181,21 +186,22 @@ static func _migrate_legacy_file(path: String) -> void:
 
 
 ## Rewrites the file at `path` with the overlay's preferences moved from
-## "grt" to "rtg", if it still has the old key.
+## "grt" to "rtg" and renamed, if it still has an old key.
 static func _migrate_legacy_keys_in(path: String) -> void:
 	var config := ConfigFile.new()
 	if config.load(path) != OK or not _migrate_legacy_keys(config):
 		return
 	var error: Error = config.save(path)
 	if error == OK:
-		print("Render Tuner: renamed the \"grt\" key to \"rtg\" in %s" % path)
+		print("Render Tuner: renamed old preference keys in %s" % path)
 	else:
 		push_warning("Render Tuner: could not update %s: %s" % [path, error_string(error)])
 
 
-## Moves the overlay's preferences from "grt" to "rtg" in every section of
-## `config`; true if anything moved. Also run on every load, for the read-only
-## defaults an exported game ships in res://.
+## Moves the overlay's preferences from "grt" to "rtg" and gives old
+## preference names their new ones, in every section of `config`; true if
+## anything moved. Also run on every load, for the read-only defaults an
+## exported game ships in res://.
 static func _migrate_legacy_keys(config: ConfigFile) -> bool:
 	var moved: bool = false
 	for section: String in config.get_sections():
@@ -203,11 +209,21 @@ static func _migrate_legacy_keys(config: ConfigFile) -> bool:
 		if not value is Dictionary:
 			continue
 		var settings: Dictionary = value
-		if not settings.has(LEGACY_PREFS_KEY):
-			continue
-		if not settings.has(PREFS_KEY):
-			settings[PREFS_KEY] = settings[LEGACY_PREFS_KEY]
-		settings.erase(LEGACY_PREFS_KEY)
-		config.set_value(section, SETTINGS_KEY, settings)
-		moved = true
+		var changed: bool = false
+		if settings.has(LEGACY_PREFS_KEY):
+			if not settings.has(PREFS_KEY):
+				settings[PREFS_KEY] = settings[LEGACY_PREFS_KEY]
+			settings.erase(LEGACY_PREFS_KEY)
+			changed = true
+		if settings.get(PREFS_KEY) is Dictionary:
+			var prefs: Dictionary = settings[PREFS_KEY]
+			for old: String in LEGACY_PREF_NAMES:
+				if prefs.has(old):
+					if not prefs.has(LEGACY_PREF_NAMES[old]):
+						prefs[LEGACY_PREF_NAMES[old]] = prefs[old]
+					prefs.erase(old)
+					changed = true
+		if changed:
+			config.set_value(section, SETTINGS_KEY, settings)
+			moved = true
 	return moved

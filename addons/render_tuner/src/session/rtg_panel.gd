@@ -331,9 +331,9 @@ func setup_tuner(tuner: RTGTuner) -> void:
 	_tip(apply_check, "Off: rtg_config.ini is not applied on boot or " \
 			+ "scene change. The scene's own state is still read so the " \
 			+ "panel mirrors it.")
-	var export_check: CheckButton = _toggle_row(settings_content, "Export RTG",
-		func() -> bool: return bool(_prefs.get_value("overlay_in_export", false)),
-		func(on: bool) -> void: _prefs.set_value("overlay_in_export", on))
+	var export_check: CheckButton = _toggle_row(settings_content, "Export Overlay",
+		func() -> bool: return bool(_prefs.get_value("export_overlay", false)),
+		func(on: bool) -> void: _prefs.set_value("export_overlay", on))
 	_tip(export_check, "Allows the overlay hotkey to work in exported " \
 			+ "builds. Off by default for shipping.")
 	_hotkey_button = named(Button.new(), "OverlayHotkey")

@@ -109,7 +109,7 @@ func _build_menu() -> void:
 	popup.add_check_item("Load environment at start", Item.APPLY_AT_START)
 	popup.set_item_tooltip(popup.get_item_index(Item.APPLY_AT_START),
 			"Apply rtg_config.ini when the game starts and when scenes change.")
-	popup.add_check_item("Export RTG", Item.EXPORT)
+	popup.add_check_item("Export Overlay", Item.EXPORT)
 	popup.set_item_tooltip(popup.get_item_index(Item.EXPORT),
 			"Allow the overlay hotkey in exported builds. Off for shipping.")
 	popup.add_item("Change overlay hotkey...", Item.HOTKEY)
@@ -137,7 +137,7 @@ func _sync_menu() -> void:
 	popup.set_item_checked(popup.get_item_index(Item.APPLY_AT_START),
 			bool(_prefs.get_value("apply_at_start", true)))
 	popup.set_item_checked(popup.get_item_index(Item.EXPORT),
-			bool(_prefs.get_value("overlay_in_export", false)))
+			bool(_prefs.get_value("export_overlay", false)))
 	popup.set_item_text(popup.get_item_index(Item.HOTKEY),
 			"Change overlay hotkey (%s)..." % _prefs.hotkey_label())
 	popup.set_item_checked(popup.get_item_index(Item.SCOPES), bool(_prefs.get_value("scopes", false)))
@@ -152,7 +152,7 @@ func _on_menu_id(id: int) -> void:
 		Item.APPLY_AT_START:
 			_save_pref("apply_at_start", not bool(_prefs.get_value("apply_at_start", true)))
 		Item.EXPORT:
-			_save_pref("overlay_in_export", not bool(_prefs.get_value("overlay_in_export", false)))
+			_save_pref("export_overlay", not bool(_prefs.get_value("export_overlay", false)))
 		Item.HOTKEY:
 			_ask_hotkey()
 		Item.SCOPES:

@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dn1aqhkpl5l70"
+path="res://.godot/imported/ao_temporal.glsl-82cea64decbc84ce5b80865f17f8fc6c.res"
+
+[deps]
+
+source_file="res://addons/render_tuner/src/modules/shared/ao_temporal.glsl"
+dest_files=["res://.godot/imported/ao_temporal.glsl-82cea64decbc84ce5b80865f17f8fc6c.res"]
+
+[params]
+

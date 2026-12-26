@@ -13,7 +13,10 @@
 ## transparents instead, which works with any material, StandardMaterial3D
 ## included. Renderers without compositor effects leave the texture white.
 class_name XeGTAOEffect
-extends CompositorEffect
+extends RenderTunerModule
+
+const RTGAOApplyMSAA = preload("res://addons/render_tuner/src/modules/shared/ao_apply_msaa.gd")
+const RTGAOTemporal = preload("res://addons/render_tuner/src/modules/shared/ao_temporal.gd")
 
 enum ApplyMode { MATERIALS, MULTIPLY }
 enum Quality { LOW, MEDIUM, HIGH, ULTRA }
@@ -173,8 +176,8 @@ func _initialize_compute() -> void:
 	sampler_state.repeat_u = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	sampler_state.repeat_v = RenderingDevice.SAMPLER_REPEAT_MODE_CLAMP_TO_EDGE
 	_sampler = _rd.sampler_create(sampler_state)
-	_apply_msaa = RTGAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../../../shared/ao_apply_msaa.glsl")))
-	_temporal = RTGAOTemporal.new(_rd, load(shader_dir.path_join("../../../../shared/ao_temporal.glsl")))
+	_apply_msaa = RTGAOApplyMSAA.new(_rd, load(shader_dir.path_join("../../shared/ao_apply_msaa.glsl")))
+	_temporal = RTGAOTemporal.new(_rd, load(shader_dir.path_join("../../shared/ao_temporal.glsl")))
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
@@ -445,37 +448,37 @@ func _push(values: Array) -> PackedByteArray:
 ## (with "options" as the display names, in enum value order).
 const AO_SCHEMA: Array[Dictionary] = [
 	{"key": "apply_mode", "label": "Apply Mode", "type": "enum",
-		"options": ["Materials", "Multiply"], "default": ApplyMode.MULTIPLY},
+		"options": ["Materials", "Multiply"]},
 	{"key": "quality", "label": "Quality", "type": "enum",
-		"options": ["Low", "Medium", "High", "Ultra"], "default": Quality.HIGH},
+		"options": ["Low", "Medium", "High", "Ultra"]},
 	{"key": "intensity", "label": "Intensity", "type": "float",
-		"min": 0.0, "max": 2.0, "step": 0.01, "default": 1.0},
+		"min": 0.0, "max": 2.0, "step": 0.01},
 	{"key": "radius", "label": "Radius", "type": "float",
-		"min": 0.1, "max": 20.0, "step": 0.1, "default": 4.0},
+		"min": 0.1, "max": 20.0, "step": 0.1},
 	{"key": "falloff_range", "label": "Falloff Range", "type": "float",
-		"min": 0.0, "max": 1.0, "step": 0.01, "default": 0.615},
+		"min": 0.0, "max": 1.0, "step": 0.01},
 	{"key": "final_value_power", "label": "Value Power", "type": "float",
-		"min": 0.5, "max": 8.0, "step": 0.01, "default": 2.2},
+		"min": 0.5, "max": 8.0, "step": 0.01},
 	{"key": "fade_distance", "label": "Fade Distance", "type": "float",
-		"min": 0.0, "max": 1000.0, "step": 1.0, "default": 0.0},
+		"min": 0.0, "max": 1000.0, "step": 1.0},
 	{"key": "fade_length", "label": "Fade Length", "type": "float",
-		"min": 1.0, "max": 500.0, "step": 1.0, "default": 20.0},
+		"min": 1.0, "max": 500.0, "step": 1.0},
 	{"key": "denoise_passes", "label": "Denoise", "type": "enum",
-		"options": ["Off", "Sharp", "Medium", "Soft"], "default": 2},
+		"options": ["Off", "Sharp", "Medium", "Soft"]},
 	{"key": "radius_multiplier", "label": "Radius Multiplier", "type": "float",
-		"min": 0.5, "max": 4.0, "step": 0.01, "default": 1.457},
+		"min": 0.5, "max": 4.0, "step": 0.01},
 	{"key": "sample_distribution_power", "label": "Distribution Power", "type": "float",
-		"min": 1.0, "max": 8.0, "step": 0.01, "default": 2.0},
+		"min": 1.0, "max": 8.0, "step": 0.01},
 	{"key": "thin_occluder_compensation", "label": "Thin Occluder Comp.", "type": "float",
-		"min": 0.0, "max": 0.7, "step": 0.01, "default": 0.0},
+		"min": 0.0, "max": 0.7, "step": 0.01},
 	{"key": "depth_mip_sampling_offset", "label": "Depth MIP Offset", "type": "float",
-		"min": 0.0, "max": 8.0, "step": 0.01, "default": 3.3},
+		"min": 0.0, "max": 8.0, "step": 0.01},
 	{"key": "temporal_noise", "label": "Temporal Noise", "type": "bool",
-		"min": 0, "max": 1, "step": 1, "default": 0},
+		"min": 0, "max": 1, "step": 1},
 	{"key": "temporal_filter", "label": "Temporal Filter", "type": "bool",
-		"min": 0, "max": 1, "step": 1, "default": 1},
+		"min": 0, "max": 1, "step": 1},
 	{"key": "temporal_frames", "label": "Temporal Frames", "type": "int",
-		"min": 2, "max": 32, "step": 1, "default": 8},
+		"min": 2, "max": 32, "step": 1},
 ]
 
 

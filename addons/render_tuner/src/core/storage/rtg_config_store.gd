@@ -1,5 +1,4 @@
 @tool
-class_name RTGConfigStore
 extends RefCounted
 ## Persistence for Render Tuner settings: a single rtg_config.ini holding a
 ## [global] section plus one section per scene, keyed by the scene file path
@@ -23,6 +22,9 @@ extends RefCounted
 ##
 ## A failed write (e.g. the file is locked) keeps the store dirty, so the
 ## change is retried on the next save instead of being silently dropped.
+
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+
 const FILE_NAME: String = "rtg_config.ini"
 const GLOBAL_SECTION: String = "global"
 const SETTINGS_KEY: String = "settings"
@@ -43,14 +45,8 @@ func _init() -> void:
 	reload()
 
 
-## True for exported builds (debug and release), false in the editor and in
-## playtests run from the project sources.
-static func is_exported() -> bool:
-	return OS.has_feature("template")
-
-
 static func _detect_path() -> String:
-	if is_exported():
+	if RTGUtil.is_exported():
 		return "user://" + FILE_NAME
 	if _res_writable():
 		return "res://" + FILE_NAME
@@ -111,7 +107,7 @@ func reload() -> void:
 	_config = ConfigFile.new()
 	_dirty = false
 	generation += 1
-	if not is_exported():
+	if not RTGUtil.is_exported():
 		# Dev project: the res:// file is the single source of truth.
 		_merge_into(_config, _path)
 	else:
@@ -154,7 +150,7 @@ func save() -> void:
 	if err != OK:
 		# Keep dirty: the file may be locked (viewer/sync/AV); the next save
 		# retries instead of the change being lost.
-		push_warning("RTG: failed to save %s (error %d), will retry" % [_path, err])
+		push_warning("RenderTuner: failed to save %s (error %d), will retry" % [_path, err])
 		return
 	_dirty = false
 
@@ -180,9 +176,9 @@ static func _migrate_legacy_file(path: String) -> void:
 	var error: Error = DirAccess.rename_absolute(ProjectSettings.globalize_path(legacy),
 			ProjectSettings.globalize_path(path))
 	if error == OK:
-		print("Render Tuner: renamed %s to %s" % [legacy, path])
+		print("RenderTuner: renamed %s to %s" % [legacy, path])
 	else:
-		push_warning("Render Tuner: could not rename %s to %s: %s" % [legacy, path, error_string(error)])
+		push_warning("RenderTuner: could not rename %s to %s: %s" % [legacy, path, error_string(error)])
 
 
 ## Rewrites the file at `path` with the overlay's preferences moved from
@@ -193,9 +189,9 @@ static func _migrate_legacy_keys_in(path: String) -> void:
 		return
 	var error: Error = config.save(path)
 	if error == OK:
-		print("Render Tuner: renamed old preference keys in %s" % path)
+		print("RenderTuner: renamed old preference keys in %s" % path)
 	else:
-		push_warning("Render Tuner: could not update %s: %s" % [path, error_string(error)])
+		push_warning("RenderTuner: could not update %s: %s" % [path, error_string(error)])
 
 
 ## Moves the overlay's preferences from "grt" to "rtg" and gives old

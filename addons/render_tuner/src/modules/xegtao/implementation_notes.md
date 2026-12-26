@@ -22,7 +22,7 @@ Five imported compute shaders, one pipeline each:
    the last pass restores the occlusion term scale.
 5. `xe_gtao_apply.glsl` — Multiply mode: darkens resolved HDR color, after the
    sky and before transparents, so occlusion doesn't show through water. With
-   MSAA, `shared/ao_apply_msaa.gd` also multiplies it into the multisampled
+   MSAA, `modules/shared/ao_apply_msaa.gd` also multiplies it into the multisampled
    color.
 
 Quality presets are `(slices, steps)` = Low `(1,2)`, Medium `(2,2)`,

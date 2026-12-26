@@ -21,7 +21,7 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-RTG="*res://addons/render_tuner/src/rtg_autoload.gd"
+RTG="*res://addons/render_tuner/src/core/rtg_core.gd"
 
 [debug]
 

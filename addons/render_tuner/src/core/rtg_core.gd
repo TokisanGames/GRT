@@ -1,8 +1,7 @@
-class_name RTGAutoload
 extends Node
-## Autoload singleton (registered as "RTG"). With the plugin installed it
-## consumes nothing while the game runs: no per-frame polling, no UI. It only
-## reacts to events:
+## The RTG autoload: RTG's machinery, behind the public RenderTuner class whose
+## static functions forward here. While the game runs it does no polling beyond
+## one camera check a frame and has no UI. It reacts to events:
 ##
 ## - Scene content arriving (a WorldEnvironment or a new root child, e.g. a
 ##   loading screen finishing): applies rtg_config.ini for the current scene —
@@ -13,17 +12,22 @@ extends Node
 ##   written until the operator changes something.
 ## - The overlay hotkey opens or closes the tuner session (RTGTuner).
 ##
-## Nodes created here (the settings engine, the effects model, the scene
-## toggles, the tuner session) live under the autoload, never inside the
-## user's scene. If the editor plugin has been disabled, this autoload
-## early-exits: a stale entry in an exported project then does nothing.
+## Nodes created here (the effects model, the scene toggles, the tuner
+## session) live under the autoload, never inside the user's scene. If the
+## editor plugin has been disabled, this autoload early-exits: a stale entry in
+## an exported project then does nothing.
 
-const PLUGIN_PATH: String = "res://addons/render_tuner/plugin.cfg"
-
-## Plugin version, mirrored from plugin.cfg's `version` — bump both together.
-## Read-only by design, for hosts that want to show or check it.
-@export_custom(PROPERTY_HINT_NONE, "", PROPERTY_USAGE_EDITOR | PROPERTY_USAGE_READ_ONLY)
-var version: String = "0.5.0"
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGLayers = preload("res://addons/render_tuner/src/core/storage/rtg_layers.gd")
+const RTGNodeIndex = preload("res://addons/render_tuner/src/core/rtg_node_index.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGScene = preload("res://addons/render_tuner/src/core/rtg_scene.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGTuner = preload("res://addons/render_tuner/src/session/rtg_tuner.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## The event-fed index of the few node kinds targets are resolved from
 ## (seeded once at startup, then maintained by node_added / node_removed).
@@ -34,7 +38,7 @@ var index: RTGNodeIndex
 var scene: RTGScene
 ## The keyed settings facade over the provider catalog.
 var settings: RTGSettings
-## The shared effects model, created lazily on first use. Child of this autoload.
+## The shared effects model, created lazily on first use. Child of this node.
 var effects: RTGEffects
 ## The shared scene toggles, created lazily on first use.
 var toggles: RTGSceneToggles
@@ -74,7 +78,7 @@ var _retarget_pending: Array[RTGIntegrationProvider] = []
 
 
 func _ready() -> void:
-	if not plugin_enabled():
+	if not RTGUtil.plugin_enabled():
 		set_process(false)
 		set_process_input(false)
 		return
@@ -106,7 +110,7 @@ func _ready() -> void:
 	# The overlay hotkey: off with its input in an export without the overlay.
 	_update_hotkey_watch()
 	prefs.prefs_changed.connect(func(_key: String) -> void: _update_hotkey_watch())
-	RTGLog.debug("autoload ready: store=%s prefs=%s" % [store._path, prefs.serialize()])
+	RTGUtil.debug("core ready: store=%s prefs=%s" % [store._path, prefs.serialize()])
 	# The boot scene is already in the tree by the time the autoload's _ready
 	# runs (Main::start adds it first), so no node_added event will fire for
 	# it: apply the saved config for it right here. Everything that arrives
@@ -246,7 +250,7 @@ func _run_reapply() -> void:
 ## Input priority: while watching, this autoload stays the LAST root child so
 ## its `_input` runs before any host node's `_input`.
 func _update_hotkey_watch() -> void:
-	var on: bool = not RTGConfigStore.is_exported() or tuner != null \
+	var on: bool = not RTGUtil.is_exported() or tuner != null \
 			or bool(prefs.get_value("export_overlay", false))
 	set_process_input(on)
 	var order: Signal = get_tree().root.child_order_changed
@@ -280,24 +284,18 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
-static func plugin_enabled() -> bool:
-	var enabled: PackedStringArray = ProjectSettings.get_setting(
-			"editor_plugins/enabled", PackedStringArray())
-	return enabled.has(PLUGIN_PATH)
-
-
 ## Creates the tuner session. No-op while one is open, and in exported builds
 ## while the overlay is disabled.
 func open_tuner() -> void:
 	if tuner != null or store == null:
 		return
-	if RTGConfigStore.is_exported() and not bool(prefs.get_value("export_overlay", false)):
+	if RTGUtil.is_exported() and not bool(prefs.get_value("export_overlay", false)):
 		return
 	tuner = RTGTuner.new()
 	tuner.name = "RTGTuner"
-	tuner.autoload = self
+	tuner.core = self
 	add_child(tuner, true)
-	RTGLog.debug("tuner session opened")
+	RTGUtil.debug("tuner session opened")
 
 
 ## Closes the tuner session. The session's _exit_tree restores the pause
@@ -310,7 +308,7 @@ func close_tuner() -> void:
 	session._closing = true
 	session.queue_free()
 	_update_hotkey_watch()
-	RTGLog.debug("tuner session closed")
+	RTGUtil.debug("tuner session closed")
 
 
 ## Re-reads the overlay prefs from the store (after an external ini change or
@@ -320,7 +318,7 @@ func reload_prefs() -> void:
 		return
 	prefs.load(store.load_settings(RTGConfigStore.GLOBAL_SECTION).get("rtg", {}))
 	prefs.prefs_changed.emit("hotkey_key")
-	RTGLog.debug("prefs reloaded: %s" % prefs.serialize())
+	RTGUtil.debug("prefs reloaded: %s" % prefs.serialize())
 
 
 ## Persists the overlay's own preferences immediately: they are the overlay's
@@ -343,7 +341,7 @@ func ensure_settings(env: Environment, viewport: Viewport,
 	if settings == null:
 		settings = RTGSettings.new()
 	if settings.rebind_targets(env, viewport, sun):
-		RTGLog.debug("settings targets rebound: env=%s viewport=%s sun=%s"
+		RTGUtil.debug("settings targets rebound: env=%s viewport=%s sun=%s"
 				% [env, viewport, sun])
 	return settings
 
@@ -411,20 +409,8 @@ func reload_saved() -> void:
 	_restore_layers()
 
 
-## Public API for games with their own level loader (levels added under a
-## persistent main scene, so current_scene never changes). Call it once the
-## level is in the tree:
-##
-##     var rtg: Node = get_node_or_null("/root/RTG")
-##     if rtg:
-##         rtg.apply_scene(level_root)
-##
-## Points RTG at `level_root` (its environment, camera and lights win over
-## other loaded content) and applies the saved config: [global], then the
-## level's section. `scene_id` names that section; empty uses the level's
-## scene file path. While a tuner session is open the targets are re-resolved
-## but nothing is restored over the operator's live changes. Passing null
-## returns to following the tree's current scene.
+## RenderTuner.apply_scene(): points RTG at `level_root` and applies its
+## saved config, or only re-resolves the targets under an open session.
 func apply_scene(level_root: Node, scene_id: String = "") -> void:
 	if scene == null:
 		return  # Plugin disabled: the API does nothing.
@@ -451,16 +437,8 @@ func scene_section(current: Node = null) -> String:
 	return RTGConfigStore.scene_section_for(current)
 
 
-## Public API: registers a plugin's settings with RTG from a plain-data spec
-## (see RTGIntegrationProvider for the keys; src/integrations/rtg_sky3d.gd is
-## a complete example). Needs no RTG types, so a plugin can call it guarded:
-##
-##     var rtg: Node = get_node_or_null("/root/RTG")
-##     if rtg:
-##         rtg.register_integration({"id": "weather", "class": "Weather", ...})
-##
-## Returns false when the spec is malformed, its class does not exist in this
-## project, or the id is taken. Rows join the panel the next time it opens.
+## RenderTuner.register_integration(): adds a plugin's settings from a
+## plain-data spec (the keys are listed there and in RTGIntegrationProvider).
 func register_integration(spec: Dictionary) -> bool:
 	if index == null:
 		return false
@@ -473,7 +451,7 @@ func register_integration(spec: Dictionary) -> bool:
 	index.watch_class(provider.class_name_str)
 	settings.register_integration(provider)
 	provider.retarget_requested.connect(_schedule_retarget.bind(provider))
-	RTGLog.debug("integration registered: %s (%s)" % [provider.section,
+	RTGUtil.debug("integration registered: %s (%s)" % [provider.section,
 			provider.class_name_str])
 	if _seeded:
 		var tree_scene: Node = get_tree().current_scene
@@ -490,7 +468,7 @@ func _discover_integrations() -> Array[Dictionary]:
 	var specs: Array[Dictionary] = []
 	if not DirAccess.dir_exists_absolute(INTEGRATIONS_DIR):
 		return specs
-	for path: String in script_files(INTEGRATIONS_DIR):
+	for path: String in RTGUtil.script_files(INTEGRATIONS_DIR):
 		var script: GDScript = load(path)
 		if script == null:
 			continue
@@ -501,17 +479,6 @@ func _discover_integrations() -> Array[Dictionary]:
 					specs.append(spec)
 				break
 	return specs
-
-
-## The .gd scripts directly in `dir`, also in exported games (where they are
-## listed under their .remap name).
-static func script_files(dir: String) -> PackedStringArray:
-	var out: PackedStringArray = []
-	for file_name: String in DirAccess.get_files_at(dir):
-		file_name = file_name.trim_suffix(".remap")
-		if file_name.ends_with(".gd") and not out.has(dir + "/" + file_name):
-			out.append(dir + "/" + file_name)
-	return out
 
 
 ## Re-resolves targets (no config restore) once the tree settles: a plugin
@@ -549,7 +516,7 @@ func _bind_integrations() -> void:
 					and scene.level_root.is_ancestor_of(node)):
 				pick = node
 		if settings.bind_integration(provider, pick):
-			RTGLog.debug("integration %s bound to %s" % [provider.section, pick])
+			RTGUtil.debug("integration %s bound to %s" % [provider.section, pick])
 
 
 ## The multi-object providers' current objects: source id -> Array.
@@ -577,7 +544,7 @@ func retarget() -> bool:
 	ensure_effects(scene.environment, scene.camera)
 	ensure_toggles(scene.environment, scene.lights, scene.level_root)
 	if changed:
-		RTGLog.debug("retarget: level=%s viewport=%s camera=%s env=%s sun=%s"
+		RTGUtil.debug("retarget: level=%s viewport=%s camera=%s env=%s sun=%s"
 				% [scene.level_root, scene.viewport, scene.camera,
 				scene.environment, scene.sun])
 	return changed
@@ -593,10 +560,10 @@ func retarget() -> bool:
 func _apply_for_scene(current: Node = null, allow_restore: bool = true) -> void:
 	retarget()
 	if scene.environment == null:
-		RTGLog.debug("apply: no environment found for scene=%s" % current)
+		RTGUtil.debug("apply: no environment found for scene=%s" % current)
 		return
 	var restore_on: bool = allow_restore and bool(prefs.get_value("apply_at_start", true))
-	RTGLog.debug("apply: scene=%s session=%s restore=%s" % [current,
+	RTGUtil.debug("apply: scene=%s session=%s restore=%s" % [current,
 			tuner != null, restore_on])
 	# The layers follow the scene, except under an open session: its changes
 	# keep going where they went.
@@ -622,7 +589,7 @@ func _restore_layers() -> void:
 	var data: Dictionary = layers.compose()
 	effects.restore(data.get("effects", {}))
 	settings.restore(data)
-	RTGLog.debug("apply: restored [%s] layers (selection=%s)"
+	RTGUtil.debug("apply: restored [%s] layers (selection=%s)"
 			% [layers.scene_id, effects.serialize()])
 
 

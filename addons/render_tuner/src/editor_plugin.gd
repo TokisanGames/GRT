@@ -4,7 +4,7 @@ extends EditorPlugin
 ##
 ## Activating the plugin (Project Settings > Plugins) wires the project up
 ## for drop-in use, with zero scene changes required:
-##  - registers the `RTG` autoload (`rtg_autoload.gd`), which applies
+##  - registers the `RTG` autoload (`core/rtg_core.gd`), which applies
 ##    rtg_config.ini as scenes load, owns the shared effects / scene toggles /
 ##    render options, and opens the in-game tuner overlay on its hotkey.
 ##    While the game runs it consumes nothing.
@@ -12,25 +12,29 @@ extends EditorPlugin
 ##    `xe_gtao_texture`), which the Materials apply mode reads through the
 ##    modules' .gdshaderinc includes. They default to a shared 1x1 white
 ##    texture, so nothing darkens before a module first publishes.
-##  - adds a RTG menu to the 3D editor's toolbar: the overlay preferences
-##    and the video scopes, shown at the bottom of the 3D viewport.
+##  - adds a RenderTuner menu to the 3D editor's toolbar: the overlay
+##    preferences and the video scopes, shown at the bottom of the 3D viewport.
 ## Deactivating removes both again (a project that ships without the addon
 ## should not keep dead settings). Registration is idempotent, and it is
 ## re-checked on every editor start (_enter_tree) so a project enabled
 ## before these entries existed — or one where they were removed manually —
 ## is repaired.
 
+const RTGConfigStore = preload("res://addons/render_tuner/src/core/storage/rtg_config_store.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
+
 const AUTOLOAD_NAME: String = "RTG"
 ## The leading "*" marks the autoload as an enabled singleton in
 ## project.godot (what the editor's UI writes).
-const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/rtg_autoload.gd"
+const AUTOLOAD_VALUE: String = "*res://addons/render_tuner/src/core/rtg_core.gd"
 ## Shared 1x1 white default texture for both modules' shader globals.
 const WHITE_TEXTURE: String = "res://addons/render_tuner/shared/white.png"
 const SHADER_GLOBALS: Dictionary = {
 	"cortao_texture": "sampler2D",
 	"xe_gtao_texture": "sampler2D",
 }
-## RTG menu items.
+## RenderTuner menu items.
 enum Item { APPLY_AT_START, EXPORT, HOTKEY, SCOPES, ZEBRA, SCOPE_FIRST = 10 }
 
 var _menu: MenuButton
@@ -79,7 +83,7 @@ func _exit_tree() -> void:
 	_scopes = null
 
 
-# --- RTG menu and scopes ----------------------------------------------------
+# --- RenderTuner menu and scopes ---------------------------------------------
 
 
 func _load_prefs() -> void:
@@ -100,10 +104,9 @@ func _save_pref(key: String, value: Variant) -> void:
 
 func _build_menu() -> void:
 	_menu = MenuButton.new()
-	_menu.text = "RTG"
+	_menu.text = "RenderTuner"
 	_menu.flat = true
 	_menu.switch_on_hover = true
-	_menu.tooltip_text = "Render Tuner"
 	var popup: PopupMenu = _menu.get_popup()
 	popup.hide_on_checkable_item_selection = false
 	popup.add_check_item("Load environment at start", Item.APPLY_AT_START)
@@ -255,7 +258,7 @@ func _register_global(global_name: String) -> bool:
 	if not RenderingServer.global_shader_parameter_get_list().has(global_name):
 		var white: Texture2D = load(WHITE_TEXTURE)
 		if white == null:
-			push_warning("RTG: %s not importable yet; global %s defaults to empty" % [WHITE_TEXTURE, global_name])
+			push_warning("RenderTuner: %s not importable yet; global %s defaults to empty" % [WHITE_TEXTURE, global_name])
 		RenderingServer.global_shader_parameter_add(global_name,
 				RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, white)
 		return true
@@ -287,5 +290,5 @@ func _remove_legacy_autoload() -> bool:
 	remove_autoload_singleton(LEGACY_AUTOLOAD_NAME)
 	if ProjectSettings.has_setting(setting):
 		ProjectSettings.set_setting(setting, null)
-	print("Render Tuner: removed the old GRT autoload")
+	print("RenderTuner: removed the old GRT autoload")
 	return true

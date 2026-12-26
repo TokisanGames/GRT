@@ -1,4 +1,3 @@
-class_name RTGInputShim
 extends Node
 ## Root-level input shim for the tuner session. The tuner's UI lives in a root
 ## CanvasLayer so it draws above a game that renders through a SubViewport;
@@ -18,6 +17,9 @@ extends Node
 ## raw-key hotkeys, and key presses while a hotkey rebind is being captured.
 ## Everything else — including mouse buttons and wheel over the game view —
 ## passes through untouched.
+
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
+const RTGTuner = preload("res://addons/render_tuner/src/session/rtg_tuner.gd")
 
 var tuner: RTGTuner
 var camera: RTGFlyCamera

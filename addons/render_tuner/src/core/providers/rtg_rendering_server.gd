@@ -1,5 +1,4 @@
-class_name RTGRenderingServer
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Engine interface for global render settings applied through live
 ## RenderingServer calls that have no object property: SSAO / SSIL quality,
 ## shadow atlas and soft-shadow filter quality, SDFGI ray and update budgets,
@@ -21,6 +20,10 @@ extends RTGSettingsProvider
 ## Several setters take more than one value (SSAO quality takes six): keys are
 ## grouped per setter, and a write re-sends only its own group. Row types,
 ## ranges and enum options come from the project setting's own hints.
+
+const RTGPropertyEnum = preload("res://addons/render_tuner/src/core/providers/rtg_property_enum.gd")
+const RTGRoutes = preload("res://addons/render_tuner/src/core/settings/rtg_routes.gd")
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
 
 ## One entry per key: key, path (the seeding project setting), group (the
 ## setter it is sent through), label,

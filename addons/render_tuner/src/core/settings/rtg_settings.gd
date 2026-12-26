@@ -1,4 +1,3 @@
-class_name RTGSettings
 extends RefCounted
 ## The keyed settings facade over the provider catalog: get_value(section,
 ## key) / set_value / reset. The model is "live reads + explicit overrides +
@@ -17,6 +16,16 @@ extends RefCounted
 ##   adopted host values are never saved and untouched tuning writes nothing.
 ##
 ## reset(section, key) removes the override and writes the baseline back.
+
+const RTGEngineSettings = preload("res://addons/render_tuner/src/core/providers/rtg_engine_settings.gd")
+const RTGGroupProvider = preload("res://addons/render_tuner/src/core/providers/rtg_group_provider.gd")
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGProjectSettings = preload("res://addons/render_tuner/src/core/providers/rtg_project_settings.gd")
+const RTGPropertyEnum = preload("res://addons/render_tuner/src/core/providers/rtg_property_enum.gd")
+const RTGRenderingServer = preload("res://addons/render_tuner/src/core/providers/rtg_rendering_server.gd")
+const RTGSettingsCatalog = preload("res://addons/render_tuner/src/core/settings/rtg_settings_catalog.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## Any operator-visible change (not emitted while restoring).
 signal settings_changed
@@ -223,7 +232,7 @@ func clear_all() -> void:
 			var start: Variant = provider.get_baseline(key)
 			var value: Variant = get_value(provider.section, key)
 			if has_override(provider.section, key) \
-					or (start != null and value != null and not same(value, start)):
+					or (start != null and value != null and not RTGUtil.same(value, start)):
 				clear(provider.section, key)
 	_restoring = false
 	state_restored.emit()
@@ -248,17 +257,7 @@ func is_modified(section: String, key: String) -> bool:
 	var default: Variant = get_default(section, key)
 	if value == null or default == null:
 		return false
-	return not same(value, default)
-
-
-## Equal values, numbers and colors approximately.
-static func same(a: Variant, b: Variant) -> bool:
-	var numeric: Array[int] = [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]
-	if numeric.has(typeof(a)) and numeric.has(typeof(b)):
-		return is_equal_approx(float(a), float(b))
-	if a is Color and b is Color:
-		return (a as Color).is_equal_approx(b)
-	return typeof(a) == typeof(b) and a == b
+	return not RTGUtil.same(value, default)
 
 
 ## Resets every visible key of a section (the panel's group reset).
@@ -488,7 +487,7 @@ func apply_values(rows: Array, data: Dictionary) -> void:
 			continue
 		var start: Variant = get_baseline(source, key)
 		var now: Variant = get_value(source, key)
-		if has_override(source, key) or (start != null and now != null and not same(now, start)):
+		if has_override(source, key) or (start != null and now != null and not RTGUtil.same(now, start)):
 			clear(source, key)
 	_restoring = false
 	state_restored.emit()

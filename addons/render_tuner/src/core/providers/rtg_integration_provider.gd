@@ -1,10 +1,9 @@
-class_name RTGIntegrationProvider
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Settings of a third-party plugin's node (Sky3D, a weather system, ...),
 ## built from a plain-data spec so a plugin can register with RTG without
 ## depending on any RTG class. RTG ships specs for plugins it knows (see
 ## src/integrations/); any other plugin can pass its own to
-## `RTG.register_integration(spec)`.
+## `RenderTuner.register_integration(spec)`.
 ##
 ## Spec keys:
 ##   id: String            — settings source id (the ini sub-section)
@@ -29,6 +28,10 @@ extends RTGSettingsProvider
 ## the event-fed node index, preferring one inside the current level). With no
 ## instance bound its rows are hidden and its sections unavailable.
 
+const RTGIntegrationProvider = preload("res://addons/render_tuner/src/core/providers/rtg_integration_provider.gd")
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+
 ## Emitted when one of the spec's retarget signals fires on the bound node.
 signal retarget_requested
 
@@ -47,11 +50,11 @@ static func from_spec(spec: Dictionary) -> RTGIntegrationProvider:
 	var id: String = spec.get("id", "")
 	var cls: String = spec.get("class", "")
 	if id.is_empty() or cls.is_empty():
-		push_warning("RTG: integration spec needs an id and a class")
+		push_warning("RenderTuner: integration spec needs an id and a class")
 		return null
 	var script: Script = null
 	if not ClassDB.class_exists(cls):
-		script = RTGNodeIndex.script_of(cls)
+		script = RTGUtil.script_of(cls)
 		if script == null:
 			return null
 	var provider := RTGIntegrationProvider.new()
@@ -72,7 +75,7 @@ func _build(spec: Dictionary) -> void:
 		var overrides: Dictionary = contribution_spec.get("overrides", {})
 		var rows: Array = []
 		for key: String in contribution_spec.get("keys", []):
-			var label: String = labels.get(key, RTGSchemaBuilder.humanize(key))
+			var label: String = labels.get(key, RTGUtil.humanize(key))
 			var entry: Dictionary = RTGSchemaBuilder.entry_from_info(
 					_property_info(key), label, overrides.get(key, {}))
 			if entry.is_empty():

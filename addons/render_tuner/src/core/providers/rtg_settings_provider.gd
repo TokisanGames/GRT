@@ -1,4 +1,3 @@
-class_name RTGSettingsProvider
 extends RefCounted
 ## One engine interface's settings: a live Object's properties (Environment,
 ## Viewport, the sun), live RenderingServer calls, restart-required

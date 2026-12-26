@@ -1,4 +1,3 @@
-class_name RTGDocs
 extends RefCounted
 ## Descriptions for the panel's tooltips.
 ##
@@ -21,10 +20,6 @@ extends RefCounted
 ## and "call" (the function RTG applies it through, shown only).
 
 const ENGINE_CACHE: String = "editor_doc_cache-%d.%d.res"
-## Tooltip line length; long descriptions get wider lines (see width_for).
-const WRAP: int = 72
-const WRAP_MAX: int = 120
-
 ## Class name -> the class's doc dictionary.
 static var _classes: Dictionary = {}
 ## "Class" -> {property name -> property doc dictionary}.
@@ -211,27 +206,3 @@ static func to_plain(text: String) -> String:
 		if not clean.is_empty():
 			paragraphs.append(clean)
 	return "\n".join(paragraphs)
-
-
-## A line length that keeps a long text from making a tall, narrow tooltip:
-## WRAP for short texts, growing with the length up to WRAP_MAX.
-static func width_for(text: String) -> int:
-	return clampi(int(sqrt(float(text.length())) * 3.2), WRAP, WRAP_MAX)
-
-
-## `text` broken into lines of at most `width` characters (paragraphs kept;
-## every line after the first starts with `indent`, so an option's later
-## paragraphs stay under it).
-static func wrap(text: String, indent: String = "", width: int = WRAP) -> String:
-	var lines: PackedStringArray = []
-	for paragraph: String in text.split("\n"):
-		var start: String = "" if lines.is_empty() else indent
-		var line: String = start
-		for word: String in paragraph.split(" ", false):
-			if line.length() > start.length() and line.length() + 1 + word.length() > width:
-				lines.append(line)
-				line = indent + word
-			else:
-				line = line + word if line.length() == start.length() else line + " " + word
-		lines.append(line)
-	return "\n".join(lines)

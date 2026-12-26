@@ -1,5 +1,4 @@
-class_name RTGGroupProvider
-extends RTGPropertyEnum
+extends "res://addons/render_tuner/src/core/providers/rtg_property_enum.gd"
 ## A live-Object interface over SEVERAL objects of one class: every VoxelGI's
 ## data, every reflection probe in the game's world, the camera attributes
 ## (the game's own plus the fly camera's copy while a session is open). A
@@ -14,6 +13,8 @@ extends RTGPropertyEnum
 ## object is a mirror of the first) every object receives the same value.
 ## Objects seen again keep their first baseline: re-capturing would absorb
 ## RTG's own overrides into it.
+
+const RTGGroupProvider = preload("res://addons/render_tuner/src/core/providers/rtg_group_provider.gd")
 
 ## The class the schema is built against.
 var schema_class: String = ""

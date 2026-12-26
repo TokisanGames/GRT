@@ -1,10 +1,9 @@
-class_name RTGEffects
 extends Node
 ## Owns effect-family selection. Families are the unit of choice — "ao",
 ## "gi", or a section a module names — and each family holds selectable members: the built-ins
 ## ("disabled", "ssao") plus one per discovered module under
 ## res://addons/render_tuner/src/modules/ (a directory whose script extends
-## CompositorEffect and speaks the schema/apply_setting contract, joining the
+## CompositorEffect and speaks RenderTunerModule's contract, usually by extending it, joining the
 ## family whose section name its get_section() returns; modules are optional
 ## and deletable).
 ##
@@ -21,6 +20,12 @@ extends Node
 ## camera (scene changes, session open and close, late host cameras) and the
 ## attached effects move with it.
 
+const RTGCompositorHost = preload("res://addons/render_tuner/src/core/effects/rtg_compositor_host.gd")
+const RTGLayout = preload("res://addons/render_tuner/src/core/settings/rtg_layout.gd")
+const RTGModuleProvider = preload("res://addons/render_tuner/src/core/providers/rtg_module_provider.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+
 ## Emitted after the operator (or a restore) changes a family's selection.
 signal selection_changed(family: String)
 ## Emitted once after restore() applied a saved selection, so UI can re-read.
@@ -29,6 +34,8 @@ signal state_restored
 ## The built-in families. Modules may add more: see _family_for().
 const BUILTIN_FAMILIES: Array[String] = ["ao", "gi"]
 const MODULES_DIR: String = "res://addons/render_tuner/src/modules"
+## The folder in MODULES_DIR with code several modules use; not a module.
+const SHARED_DIR: String = "shared"
 
 ## Built-in members' environment enable flags: family -> member id -> the
 ## Environment property that turns it on. Activating a member applies the
@@ -103,7 +110,7 @@ func _add_builtin(family: String, id: String) -> void:
 
 
 ## Probes MODULES_DIR: one member per subdirectory whose .gd script extends
-## CompositorEffect and speaks the settings contract, added to the family whose
+## CompositorEffect and speaks RenderTunerModule's contract, added to the family whose
 ## section get_section() names (a new family for a new name). Registers each module's
 ## settings interface so its tuning survives selection switches and module
 ## state resets between runs.
@@ -112,6 +119,8 @@ func _discover_modules() -> void:
 		return
 	var dirs: PackedStringArray = DirAccess.get_directories_at(MODULES_DIR)
 	for dir_name: String in dirs:
+		if dir_name == SHARED_DIR:
+			continue
 		var module: CompositorEffect = _load_module(MODULES_DIR + "/" + dir_name)
 		if module == null:
 			continue
@@ -119,7 +128,7 @@ func _discover_modules() -> void:
 		var section_name: String = str(module.get_section()).strip_edges() \
 				if module.has_method("get_section") else ""
 		if section_name.is_empty():
-			push_warning("RTG: module %s skipped: it needs get_section() -> String, "
+			push_warning("RenderTuner: module %s skipped: it needs get_section() -> String, "
 					% dir_name + "e.g. \"Ambient Occlusion\"")
 			continue
 		var family: String = _family_for(section_name)
@@ -127,7 +136,7 @@ func _discover_modules() -> void:
 			continue
 		var title: String = EFFECT_TITLES.get(dir_name, dir_name.capitalize())
 		_members[family][dir_name] = {"title": title, "module": module,
-			"provider": RTGModuleEffectProvider.new(module, family, dir_name, title,
+			"provider": RTGModuleProvider.new(module, family, dir_name, title,
 				_family_names[family])}
 		settings.register_provider(_members[family][dir_name]["provider"])
 
@@ -151,14 +160,14 @@ func _family_for(section_name: String) -> String:
 
 ## Loads the first CompositorEffect script in `dir` (not recursive).
 func _load_module(dir: String) -> CompositorEffect:
-	for path: String in RTGAutoload.script_files(dir):
+	for path: String in RTGUtil.script_files(dir):
 		var script: GDScript = load(path)
 		if script == null or script.get_instance_base_type() != &"CompositorEffect":
 			continue
 		var module: Variant = script.new()
 		if module is CompositorEffect:
 			return module
-		push_warning("RTG: module script %s is not a CompositorEffect" % path)
+		push_warning("RenderTuner: module script %s is not a CompositorEffect" % path)
 	return null
 
 
@@ -171,7 +180,7 @@ func configure(env: Environment, camera: Camera3D) -> void:
 	# freed camera (freed with a previous scene) also counts as changed.
 	var cam_changed: bool = _compositor.set_camera(camera)
 	_env = env
-	RTGLog.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
+	RTGUtil.debug("effects configure: env=%s camera=%s changed=%s" % [env, camera,
 			env_changed or cam_changed])
 	# Read the scene's existing AO state before any saved config is restored.
 	# A host game that already has SSAO on keeps that selection instead of RTG
@@ -214,7 +223,7 @@ func _adopt_environment_state() -> void:
 		if _selected[family] != selected:
 			_selected[family] = selected
 			_activate_current(family)
-	RTGLog.debug("effects adoption: selections=%s" % [_selected])
+	RTGUtil.debug("effects adoption: selections=%s" % [_selected])
 
 
 ## Applies a family's enable flags to the live environment: the selected
@@ -278,7 +287,7 @@ func get_module(family: String, id: String) -> CompositorEffect:
 func set_effect(family: String, id: String) -> void:
 	var pool: Dictionary = _members.get(family, {})
 	if not pool.has(id):
-		push_warning("RTG: %s effect not available: %s" % [family, id])
+		push_warning("RenderTuner: %s effect not available: %s" % [family, id])
 		return
 	if _selected.get(family, "") == id:
 		return
@@ -318,7 +327,7 @@ func _activate_current(family: String) -> void:
 		settings.apply_overrides(id)
 	if module.has_method("set_active"):
 		module.set_active(true)
-	RTGLog.debug("effects activate: %s camera=%s" % [id, get_camera()])
+	RTGUtil.debug("effects activate: %s camera=%s" % [id, get_camera()])
 
 
 ## Detaches a module effect from the camera's Compositor and deactivates it,

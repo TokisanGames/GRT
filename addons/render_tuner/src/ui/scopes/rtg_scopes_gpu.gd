@@ -1,10 +1,11 @@
 @tool
-class_name RTGScopesGPU
 extends RefCounted
 ## The scopes' rendering-device work: counts a viewport's pixels into bins
 ## (rtg_scopes_accumulate.glsl), then draws each scope's trace into its own
 ## texture (rtg_scopes_draw.glsl). render() and the resource set-up run on the
 ## render thread; `textures` are the main thread's handles to the traces.
+
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
 
 ## The trace textures exist now: the views must draw again, since they
 ## skipped the traces until then.
@@ -13,7 +14,7 @@ signal textures_ready
 ## last frame read back: luma, red, green, blue.
 signal clipping_changed(clipped: Array[bool])
 
-const SHADER_DIR: String = "res://addons/render_tuner/src/scopes/"
+const SHADER_DIR: String = "res://addons/render_tuner/src/ui/scopes/"
 ## Bins in the counts buffer: see the offsets in rtg_scopes_accumulate.glsl.
 ## The last four are the clipping flags.
 const CLIPPED_OFFSET: int = 229376 + 256
@@ -204,7 +205,7 @@ func _update_shaders() -> bool:
 			continue
 		_spirv[shader_name] = spirv
 		if spirv == null or not spirv.compile_error_compute.is_empty():
-			push_error("RTG: scopes shader %s failed to load" % shader_name)
+			push_error("RenderTuner: scopes shader %s failed to load" % shader_name)
 			if not _shaders.has(shader_name):
 				return false
 			continue  # Keep the last one that compiled.

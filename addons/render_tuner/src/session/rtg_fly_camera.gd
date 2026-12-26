@@ -1,10 +1,11 @@
-class_name RTGFlyCamera
 extends Camera3D
-## Free-fly camera: WASD + Space/Ctrl to move, mouse look while the mouse is
-## captured, mouse wheel adjusts FOV, Shift sprints. Movement keys are polled
-## directly with physical keycodes — the addon registers no InputMap entries,
-## so the host project's bindings are never used or overridden. (Reset and
-## mouse-release hotkeys live in the tuner session.)
+## Free-fly camera: WASD to move, E and Q up and down, mouse look while the
+## mouse is captured, mouse wheel adjusts FOV, Shift sprints. Movement keys are
+## polled directly with physical keycodes — the addon registers no InputMap
+## entries, so the host project's bindings are never used or overridden. (Reset
+## and mouse-release hotkeys live in the tuner session.)
+
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
 
 signal fov_changed(fov: float)
 

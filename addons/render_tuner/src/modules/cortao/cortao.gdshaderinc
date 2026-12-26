@@ -1,5 +1,5 @@
 // CORTAO ambient occlusion for spatial shaders. Needs the `cortao_texture`
-// shader global (declared in project.godot) and a CortaoEffect in MATERIALS
+// shader global (declared in project.godot) and a CORTAOEffect in MATERIALS
 // mode on every camera that draws these materials, at intensity 0 for cameras
 // that shouldn't show occlusion: a camera without one sees the occlusion of
 // the view drawn before it, if any.

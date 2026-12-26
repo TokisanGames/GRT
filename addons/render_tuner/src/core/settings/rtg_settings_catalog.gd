@@ -1,4 +1,3 @@
-class_name RTGSettingsCatalog
 extends RefCounted
 ## Registry that merges the engine interfaces' contributions into the
 ## combined schema the panel displays. It knows nothing about any specific
@@ -14,6 +13,9 @@ extends RefCounted
 ## Display priorities default to whatever the creating interface declared,
 ## adjusted to the next free slot on collision, and are overridden by the
 ## persisted ui meta (rtg_config) so a future reorder UI only edits that.
+
+const RTGLayout = preload("res://addons/render_tuner/src/core/settings/rtg_layout.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
 
 var _providers: Array[RTGSettingsProvider] = []
 ## source id -> provider (the facade's keyed API resolves rows to these).
@@ -36,10 +38,10 @@ var _view_dirty: bool = true
 ## Registers an interface and merges its contributions into the registry.
 func register(provider: RTGSettingsProvider) -> void:
 	if provider.section.is_empty():
-		push_warning("RTG: cannot register settings interface '%s'" % provider.title)
+		push_warning("RenderTuner: cannot register settings interface '%s'" % provider.title)
 		return
 	if _by_section.has(provider.section):
-		push_warning("RTG: cannot register settings interface '%s' twice" % provider.section)
+		push_warning("RenderTuner: cannot register settings interface '%s' twice" % provider.section)
 		return
 	_providers.append(provider)
 	_by_section[provider.section] = provider
@@ -51,7 +53,7 @@ func _merge_contribution(provider: RTGSettingsProvider, contribution: Dictionary
 	var info: Dictionary = contribution.get("section", {})
 	var id: String = info.get("id", "")
 	if id.is_empty():
-		push_warning("RTG: interface '%s' contributed rows without a section id" % provider.section)
+		push_warning("RenderTuner: interface '%s' contributed rows without a section id" % provider.section)
 		return
 	if not _sections.has(id):
 		var topic: Dictionary = RTGLayout.SECTIONS.get(id, {})

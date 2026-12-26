@@ -1,4 +1,3 @@
-class_name RTGSceneToggles
 extends Node
 ## Scene-level comparison toggles for the tuner session: textures off (flat
 ## white materials), lighting off (every directional light zeroed), sky off
@@ -11,6 +10,8 @@ extends Node
 ## root: hosts keep content outside the current scene (a player spawned by boot
 ## code, generated MultiMesh props, environments at the viewport level), and a
 ## Sky3D rig commonly has more than one directional light.
+
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 signal feature_state_changed
 ## Emitted after restore() has applied the saved toggles, so UI widgets can
@@ -48,7 +49,7 @@ func configure(env: Environment, lights: Array,
 	_env = env
 	_level_root = level_root
 	_lights.assign(lights)
-	RTGLog.debug("toggles configure: lights=%d env=%s" % [lights.size(), env])
+	RTGUtil.debug("toggles configure: lights=%d env=%s" % [lights.size(), env])
 	if _white_material == null:
 		_white_material = StandardMaterial3D.new()
 		_white_material.albedo_color = Color(0.9, 0.9, 0.9)
@@ -184,7 +185,7 @@ func set_lighting_off(off: bool) -> void:
 ## zeroed, then forgets them — while lighting is on the host owns its lights'
 ## energy (a day/night rig animates it), so nothing is ever written.
 func _apply_lighting_state() -> void:
-	RTGLog.debug("lighting state: %d lights, off=%s" % [_lights.size(), _lighting_off])
+	RTGUtil.debug("lighting state: %d lights, off=%s" % [_lights.size(), _lighting_off])
 	if _lighting_off:
 		for light: Variant in _lights:
 			if not is_instance_valid(light):

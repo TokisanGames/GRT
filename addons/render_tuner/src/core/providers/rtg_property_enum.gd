@@ -1,5 +1,4 @@
-class_name RTGPropertyEnum
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## The generic live-Object engine interface — registered for the Environment
 ## resource, the game's Viewport and the sun (a DirectionalLight3D). Every
 ## stored property of the class (and its parents, up to the node basics) is
@@ -9,6 +8,11 @@ extends RTGSettingsProvider
 ## shows no AgX or contact shadows, 4.7 adds SMAA. Labels are the key without
 ## its group's prefix ("ssao_radius" in SSAO is "Radius"), unless RTGRoutes
 ## gives one.
+
+const RTGPropertyEnum = preload("res://addons/render_tuner/src/core/providers/rtg_property_enum.gd")
+const RTGRoutes = preload("res://addons/render_tuner/src/core/settings/rtg_routes.gd")
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## Project setting the renderer also needs on for a light's contact shadows
 ## (Godot 4.8+); read every frame, so set in memory rather than saved. Lights
@@ -154,7 +158,7 @@ func _row(info: Dictionary, group: String, group_prefix: String, subgroup: Strin
 	if route.is_empty() or bool(route.get("block", false)):
 		return {}
 	var meta: Dictionary = RTGRoutes.key_meta(section, key)
-	var label: String = meta.get("label", RTGSchemaBuilder.derive_label(
+	var label: String = meta.get("label", RTGUtil.derive_label(
 			key, [group_prefix, subgroup_prefix], {}))
 	var entry: Dictionary = RTGSchemaBuilder.entry_from_info(info, label, meta)
 	if entry.is_empty():

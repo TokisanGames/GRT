@@ -1,4 +1,3 @@
-class_name RTGRoutes
 extends RefCounted
 ## Where every engine setting RTG finds is shown. The sources list everything
 ## the running engine has (a class's properties with their Inspector groups,

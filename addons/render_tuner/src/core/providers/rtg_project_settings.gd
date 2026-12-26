@@ -1,5 +1,4 @@
-class_name RTGProjectSettings
-extends RTGSettingsProvider
+extends "res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd"
 ## Engine interface for the rendering project settings: every rendering/
 ## setting the running engine defines, routed and filtered by RTGRoutes
 ## (2D, drivers, imports and limits are blocked there). A setting another
@@ -11,6 +10,12 @@ extends RTGSettingsProvider
 ## (flagged "restart if changed") is also saved into project.godot, and its
 ## row notes that it needs a restart; the rest stay in memory, like any other
 ## RTG change, and many of them apply at once.
+
+const RTGPropertyEnum = preload("res://addons/render_tuner/src/core/providers/rtg_property_enum.gd")
+const RTGRenderingServer = preload("res://addons/render_tuner/src/core/providers/rtg_rendering_server.gd")
+const RTGRoutes = preload("res://addons/render_tuner/src/core/settings/rtg_routes.gd")
+const RTGSchemaBuilder = preload("res://addons/render_tuner/src/core/settings/rtg_schema_builder.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
 
 ## The path a setting is listed under: only engine-defined rendering settings,
 ## without feature-tag variants ("...size.mobile").
@@ -80,10 +85,10 @@ static func label_of(path: String) -> String:
 	if name.begins_with(parent + "_"):
 		name = name.substr(parent.length() + 1)
 	if name == "enabled" or name == "enable":
-		return RTGSchemaBuilder.humanize(parent)
+		return RTGUtil.humanize(parent)
 	if not name.contains("_"):
-		return RTGSchemaBuilder.humanize(parent) + " " + RTGSchemaBuilder.humanize(name)
-	return RTGSchemaBuilder.humanize(name)
+		return RTGUtil.humanize(parent) + " " + RTGUtil.humanize(name)
+	return RTGUtil.humanize(name)
 
 
 func has_target() -> bool:

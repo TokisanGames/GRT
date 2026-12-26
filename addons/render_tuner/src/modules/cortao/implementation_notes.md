@@ -25,7 +25,7 @@ Four imported compute shaders:
 In Materials mode the filter result is published as `cortao_texture` right
 after the depth prepass. In Multiply mode the apply pass runs after
 the sky and before transparents, so occlusion doesn't show through water.
-With MSAA, `shared/ao_apply_msaa.gd` also multiplies it into the multisampled
+With MSAA, `modules/shared/ao_apply_msaa.gd` also multiplies it into the multisampled
 color. Both modes share the same filter output, so intensity is applied once,
 in the filter.
 
@@ -105,7 +105,7 @@ query OPTIONS14, so the failure would surface at pipeline creation.
   on external TAA/upscalers for temporal accumulation, which blurs the whole
   image. Temporal Filter instead accumulates only the occlusion, between the
   main pass and the spatial filter, with the shared `RTGAOTemporal`
-  (`shared/ao_temporal.gd`/`.glsl`, also used by XeGTAO). It reprojects by
+  (`modules/shared/ao_temporal.gd`/`.glsl`, also used by XeGTAO). It reprojects by
   the camera's motion and not by motion vectors: in Materials mode the effect
   runs before the opaque pass, when this frame's motion vectors don't exist,
   and vertex-animated foliage (wind) has none. History is dropped where its
@@ -199,7 +199,7 @@ sample-noise hook (`patch_main` in the generator). The
 generated files are checked against the repository; rerunning the generator
 without an upstream change must produce byte-identical output. If a new
 version adds or changes `AO_SCHEMA` permutations, update the `VERSIONS` table
-in the generator and keep it in sync with `CortaoEffect.AO_SCHEMA`.
+in the generator and keep it in sync with `CORTAOEffect.AO_SCHEMA`.
 
 ## Shared Godot limits
 

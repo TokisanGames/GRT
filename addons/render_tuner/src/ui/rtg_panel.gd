@@ -1,4 +1,3 @@
-class_name RTGPanel
 extends PanelContainer
 ## Right-hand settings panel. Generic by design: it renders whatever the
 ## settings schema exposes — sections in priority order, each optionally with
@@ -10,6 +9,20 @@ extends PanelContainer
 ## a member also activates it. Clicking a value row's label resets it to the
 ## default; a row whose value differs from that default shows its label in
 ## italics.
+
+const RTGDocs = preload("res://addons/render_tuner/src/core/settings/rtg_docs.gd")
+const RTGEffects = preload("res://addons/render_tuner/src/core/effects/rtg_effects.gd")
+const RTGFlyCamera = preload("res://addons/render_tuner/src/session/rtg_fly_camera.gd")
+const RTGLayers = preload("res://addons/render_tuner/src/core/storage/rtg_layers.gd")
+const RTGPrefs = preload("res://addons/render_tuner/src/core/storage/rtg_prefs.gd")
+const RTGSceneToggles = preload("res://addons/render_tuner/src/core/rtg_scene_toggles.gd")
+const RTGScopes = preload("res://addons/render_tuner/src/ui/scopes/rtg_scopes.gd")
+const RTGSettings = preload("res://addons/render_tuner/src/core/settings/rtg_settings.gd")
+const RTGSettingsProvider = preload("res://addons/render_tuner/src/core/providers/rtg_settings_provider.gd")
+const RTGTheme = preload("res://addons/render_tuner/src/ui/rtg_theme.gd")
+const RTGTuner = preload("res://addons/render_tuner/src/session/rtg_tuner.gd")
+const RTGUtil = preload("res://addons/render_tuner/src/core/rtg_util.gd")
+const RTGWidgets = preload("res://addons/render_tuner/src/ui/rtg_widgets.gd")
 
 var _effects: RTGEffects
 var _toggles: RTGSceneToggles
@@ -106,24 +119,6 @@ var _section_headers: Dictionary = {}
 ## Modules referenced by the note when their directory is not installed.
 const KNOWN_MODULES: Array[String] = ["xegtao", "cortao"]
 
-## Node name suffix per control class: every node RTG builds is named
-## "<What><Type>" (SaveScopeHBox, GlowExpandButton) so the live tree is
-## readable in the remote inspector.
-const _TYPE_SUFFIX: Dictionary = {
-	"HBoxContainer": "HBox", "VBoxContainer": "VBox", "GridContainer": "Grid",
-	"MarginContainer": "Margin", "ScrollContainer": "Scroll",
-	"Label": "Label", "RichTextLabel": "Label", "Button": "Button",
-	"CheckButton": "Check", "OptionButton": "Option", "HSlider": "Slider",
-	"ColorPickerButton": "ColorPicker", "HSeparator": "Separator",
-	"ConfirmationDialog": "Dialog", "PanelContainer": "Panel",
-	"VSeparator": "Separator",
-}
-
-## Font size of the selector buttons (mode strips and tabs).
-const SELECTOR_FONT_SIZE: int = 13
-## Pixels of the heavier lines: the chevron band and the end of the compared
-## sections.
-const THICK_LINE: int = 3
 ## Marks the label of a setting read only at startup; the legend under the
 ## sections says what it means.
 const RESTART_MARK: String = "*"
@@ -147,7 +142,7 @@ func _ready() -> void:
 	# A row wider than the panel must push it left, never off the screen edge.
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
-	var margin: MarginContainer = named(MarginContainer.new(), "Panel")
+	var margin: MarginContainer = RTGWidgets.named(MarginContainer.new(), "Panel")
 	margin.add_theme_constant_override("margin_left", 12)
 	margin.add_theme_constant_override("margin_right", 12)
 	margin.add_theme_constant_override("margin_top", 10)
@@ -155,101 +150,56 @@ func _ready() -> void:
 	add_child(margin, true)
 
 	# The title bar sits above the scroll view, so it never scrolls away.
-	var frame: VBoxContainer = named(VBoxContainer.new(), "Panel Frame")
+	var frame: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), "Panel Frame")
 	frame.add_theme_constant_override("separation", 6)
 	margin.add_child(frame, true)
 
 	# Title row: branding + close button (the button only works once
 	# setup_tuner() hands the panel its session).
-	_title_row = named(HBoxContainer.new(), "Title")
+	_title_row = RTGWidgets.named(HBoxContainer.new(), "Title")
 	_title_row.add_theme_constant_override("separation", 8)
 	frame.add_child(_title_row, true)
 	# The performance monitors dock here while the panel is shown.
-	monitor_slot = named(HBoxContainer.new(), "Monitors")
+	monitor_slot = RTGWidgets.named(HBoxContainer.new(), "Monitors")
 	frame.add_child(monitor_slot, true)
 	# Autosave, Save and the scene name, filled in by setup_tuner().
-	_session_bar = named(HBoxContainer.new(), "Session")
+	_session_bar = RTGWidgets.named(HBoxContainer.new(), "Session")
 	_session_bar.add_theme_constant_override("separation", 4)
 	frame.add_child(_session_bar, true)
 	_build_rtg_drawer(frame)
 
-	var scroll: ScrollContainer = named(ScrollContainer.new(), "Panel")
+	var scroll: ScrollContainer = RTGWidgets.named(ScrollContainer.new(), "Panel")
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	frame.add_child(scroll, true)
 
-	_box = named(VBoxContainer.new(), "Panel")
+	_box = RTGWidgets.named(VBoxContainer.new(), "Panel")
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 6)
 	scroll.add_child(_box, true)
-	_title_label = named(RichTextLabel.new(), "Title")
+	_title_label = RTGWidgets.named(RichTextLabel.new(), "Title")
 	_title_label.bbcode_enabled = true
 	# [center] rather than horizontal_alignment, which RichTextLabel only has
 	# since Godot 4.5.
 	_title_label.text = "[center][img=20x20]%s[/img] [b]Render Tuner[/b]" \
-			% icon_path("Camera3D")
+			% RTGTheme.icon_path("Camera3D")
 	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.fit_content = true
 	_title_label.scroll_active = false
 	_title_label.add_theme_font_size_override("normal_font_size", 16)
 	_title_label.add_theme_font_size_override("bold_font_size", 22)
 	_title_row.add_child(_title_label, true)
-	_close_button = named(Button.new(), "Close")
-	_close_button.icon = _icon("GuiClose")
-	_style_icon_button(_close_button)
+	_close_button = RTGWidgets.named(Button.new(), "Close")
+	_close_button.icon = RTGTheme.icon("GuiClose")
+	RTGTheme.style_icon_button(_close_button)
 	_close_button.focus_mode = Control.FOCUS_NONE
-	_close_button.tooltip_text = "Close RTG"
+	_close_button.tooltip_text = "Close Render Tuner"
 	_close_button.pressed.connect(func() -> void:
 		if _tuner != null:
 			_tuner.request_close()
 	)
 	_title_row.add_child(_close_button, true)
 	_sections_parent = _box
-
-
-## The path of one of the editor icons copied into shared/icons (the editor's
-## own icons don't exist in a running game).
-func icon_path(icon: String) -> String:
-	return get_script().resource_path.get_base_dir().path_join("../../shared/icons/%s.svg" % icon).simplify_path()
-
-
-func _icon(icon: String) -> Texture2D:
-	return load(icon_path(icon)) as Texture2D
-
-
-## Gives a row's control and its label the same tooltip (a label passes
-## clicks on, but still shows the tip). Parts with a tip of their own keep it.
-static func _tip(control: Control, text: String) -> void:
-	control.tooltip_text = text
-	var row: Node = control.get_parent()
-	if not (row is HBoxContainer):
-		return
-	for child: Node in row.get_children():
-		if child is Control and child != control and (child as Control).tooltip_text.is_empty():
-			var other: Control = child
-			other.tooltip_text = text
-			if other.mouse_filter == Control.MOUSE_FILTER_IGNORE:
-				other.mouse_filter = Control.MOUSE_FILTER_PASS
-
-
-## An icon button that looks flat until hovered.
-static func _style_icon_button(button: Button) -> void:
-	var empty := StyleBoxEmpty.new()
-	empty.set_content_margin_all(3.0)
-	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.14), 3.0)
-	var pressed: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.24), 3.0)
-	for box: StyleBoxFlat in [hover, pressed]:
-		box.content_margin_top = 3.0
-		box.content_margin_bottom = 3.0
-	button.add_theme_stylebox_override("normal", empty)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("hover_pressed", pressed)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_color_override("icon_normal_color", Color(1.0, 1.0, 1.0, 0.7))
-	button.add_theme_color_override("icon_hover_color", Color.WHITE)
-	button.add_theme_color_override("icon_pressed_color", Color.WHITE)
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func setup(effects: RTGEffects, toggles: RTGSceneToggles, camera: Camera3D,
@@ -273,7 +223,7 @@ func setup(effects: RTGEffects, toggles: RTGSceneToggles, camera: Camera3D,
 	# startup; the operator opens what they need. This panel has no idea what
 	# any section contains.
 	_persistent_rows = true
-	_compare_box = named(VBoxContainer.new(), "Compare")
+	_compare_box = RTGWidgets.named(VBoxContainer.new(), "Compare")
 	_compare_box.add_theme_constant_override("separation", 6)
 	_compare_box.visible = false
 	_box.add_child(_compare_box, true)
@@ -301,9 +251,9 @@ func setup(effects: RTGEffects, toggles: RTGSceneToggles, camera: Camera3D,
 ## the keyboard-command footer. Called by RTGTuner right after setup().
 func setup_tuner(tuner: RTGTuner) -> void:
 	_tuner = tuner
-	_settings = tuner.autoload.settings
-	_prefs = tuner.autoload.prefs
-	_title_label.text += "   v" + _tuner.autoload.version
+	_settings = tuner.core.settings
+	_prefs = tuner.core.prefs
+	_title_label.text += "   v" + RenderTuner.VERSION
 	_close_button.visible = true
 	_build_clear_all()
 	_build_session_bar()
@@ -316,34 +266,34 @@ func setup_tuner(tuner: RTGTuner) -> void:
 			refresh_hotkey_label()
 	)
 
-	# The session options open the RTG Settings group, above Scene and Scopes.
+	# The session options open the Render Tuner Settings group, above Scene and Scopes.
 	var settings_content: VBoxContainer = _rtg_options
-	var pause_check: CheckButton = _toggle_row(settings_content, "(P)ause the game",
+	var pause_check: CheckButton = RTGWidgets.toggle_row(settings_content, "(P)ause the game",
 		func() -> bool: return bool(_prefs.get_value("pause_game", true)),
 		func(on: bool) -> void: _prefs.set_value("pause_game", on))
-	_tip(pause_check, "Pauses the game while RTG is open, and views it through RTG's fly camera.\n"
+	RTGWidgets.tip(pause_check, "Pauses the game while the overlay is open, and views it through its fly camera.\n"
 			+ "Off: the game keeps running on its own camera, so you can watch the scopes "
 			+ "and zebra stripes in play. The mouse, Esc and R are the game's then, but "
-			+ "RTG's other keys may conflict with the game's own input.")
-	var apply_check: CheckButton = _toggle_row(settings_content, "Load environment at start",
+			+ "the overlay's other keys may conflict with the game's own input.")
+	var apply_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Load environment at start",
 		func() -> bool: return bool(_prefs.get_value("apply_at_start", true)),
 		func(on: bool) -> void: _prefs.set_value("apply_at_start", on))
-	_tip(apply_check, "Off: rtg_config.ini is not applied on boot or " \
+	RTGWidgets.tip(apply_check, "Off: rtg_config.ini is not applied on boot or " \
 			+ "scene change. The scene's own state is still read so the " \
 			+ "panel mirrors it.")
-	var export_check: CheckButton = _toggle_row(settings_content, "Export Overlay",
+	var export_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Export Overlay",
 		func() -> bool: return bool(_prefs.get_value("export_overlay", false)),
 		func(on: bool) -> void: _prefs.set_value("export_overlay", on))
-	_tip(export_check, "Allows the overlay hotkey to work in exported " \
+	RTGWidgets.tip(export_check, "Allows the overlay hotkey to work in exported " \
 			+ "builds. Off by default for shipping.")
-	_hotkey_button = named(Button.new(), "OverlayHotkey")
+	_hotkey_button = RTGWidgets.named(Button.new(), "OverlayHotkey")
 	_hotkey_button.focus_mode = Control.FOCUS_NONE
 	_hotkey_button.tooltip_text = "Click, then press a key combo (e.g. Alt+`): " \
 			+ "it becomes the overlay hotkey. Esc cancels."
 	_hotkey_button.pressed.connect(func() -> void: _tuner.begin_hotkey_capture())
-	var hotkey_row: HBoxContainer = named(HBoxContainer.new(), "OverlayHotkey")
+	var hotkey_row: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), "OverlayHotkey")
 	hotkey_row.add_theme_constant_override("separation", 8)
-	var hotkey_label: Label = named(Label.new(), "OverlayHotkey")
+	var hotkey_label: Label = RTGWidgets.named(Label.new(), "OverlayHotkey")
 	hotkey_label.text = "Overlay hotkey"
 	hotkey_label.add_theme_font_size_override("font_size", 12)
 	_hotkey_button.add_theme_font_size_override("font_size", 12)
@@ -352,23 +302,23 @@ func setup_tuner(tuner: RTGTuner) -> void:
 	_hotkey_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hotkey_row.add_child(_hotkey_button, true)
 	settings_content.add_child(hotkey_row, true)
-	_tip(_hotkey_button, _hotkey_button.tooltip_text)
+	RTGWidgets.tip(_hotkey_button, _hotkey_button.tooltip_text)
 	refresh_hotkey_label()
 	settings_content = _scopes_box
-	var scopes_check: CheckButton = _toggle_row(settings_content, "Show (V)ideo scopes",
+	var scopes_check: CheckButton = RTGWidgets.toggle_row(settings_content, "Show (V)ideo scopes",
 		func() -> bool: return bool(_prefs.get_value("scopes", false)),
 		func(on: bool) -> void: _prefs.set_value("scopes", on))
-	_tip(scopes_check, "Shows the scopes turned on below, or hides them all.")
+	RTGWidgets.tip(scopes_check, "Shows the scopes turned on below, or hides them all.")
 	for id: String in RTGScopes.IDS:
 		var key: String = "scope_" + id
-		var scope_check: CheckButton = _toggle_row(settings_content, RTGScopes.LABELS[id] + " scope",
+		var scope_check: CheckButton = RTGWidgets.toggle_row(settings_content, RTGScopes.LABELS[id] + " scope",
 			func() -> bool: return bool(_prefs.get_value(key, true)),
 			func(on: bool) -> void: _prefs.set_value(key, on))
-		_tip(scope_check, "Shows this video scope at the bottom of the view, in every view.")
-	var zebra_check: CheckButton = _toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
+		RTGWidgets.tip(scope_check, "Shows this video scope at the bottom of the view, in every view.")
+	var zebra_check: CheckButton = RTGWidgets.toggle_row(settings_content, "(Z)ebra stripes on clipped areas",
 		func() -> bool: return bool(_prefs.get_value("zebra", false)),
 		func(on: bool) -> void: _prefs.set_value("zebra", on))
-	_tip(zebra_check, "Draws diagonal stripes on the parts of the view at 100% brightness.")
+	RTGWidgets.tip(zebra_check, "Draws diagonal stripes on the parts of the view at 100% brightness.")
 	_prefs.prefs_changed.connect(func(key: String) -> void:
 		if key == "zebra":  # The Z key.
 			zebra_check.set_pressed_no_signal(bool(_prefs.get_value("zebra", false)))
@@ -378,7 +328,7 @@ func setup_tuner(tuner: RTGTuner) -> void:
 			scopes_check.set_pressed_no_signal(bool(_prefs.get_value("scopes", false))))
 
 	# Keyboard commands, at the bottom of the panel.
-	var keys: Label = named(Label.new(), "KeyCommands")
+	var keys: Label = RTGWidgets.named(Label.new(), "KeyCommands")
 	keys.text = ("(%s) close · (F12 or X) panel / HUD / hidden · (V)ideo scopes · (P)ause · (R)eset pose · "
 			+ "(1-0) compare slot · (Tab/Shift+Tab) next/previous slot · "
 			+ "Ctrl+S save · Ctrl+Z undo · "
@@ -393,14 +343,14 @@ func setup_tuner(tuner: RTGTuner) -> void:
 ## The reset button left of the close X: asks what to clear (this scene's
 ## Scene layers, the Global layer or the comparison), then clears it.
 func _build_clear_all() -> void:
-	_clear_all_button = named(Button.new(), "Clear All")
-	_clear_all_button.icon = _icon("RotateLeft")
-	_style_icon_button(_clear_all_button)
+	_clear_all_button = RTGWidgets.named(Button.new(), "Clear All")
+	_clear_all_button.icon = RTGTheme.icon("RotateLeft")
+	RTGTheme.style_icon_button(_clear_all_button)
 	_clear_all_button.focus_mode = Control.FOCUS_NONE
-	_clear_all_button.tooltip_text = "Clear RTG settings: this scene's, Global, or the comparison"
+	_clear_all_button.tooltip_text = "Clear Render Tuner settings: this scene's, Global, or the comparison"
 	_title_row.add_child(_clear_all_button, true)
 	_title_row.move_child(_clear_all_button, _close_button.get_index())
-	_clear_all_dialog = _dialog("Clear All", "Clear RTG Settings",
+	_clear_all_dialog = _dialog("Clear All", "Clear Render Tuner Settings",
 			"Choose what to clear. The game goes back to what is left\n"
 			+ "(Global, then its own values). This cannot be undone.")
 	# One button per thing to clear; OK is unused. Each is added left of the
@@ -410,22 +360,22 @@ func _build_clear_all() -> void:
 	_clear_scene_button = _clear_all_dialog.add_button("", false, "scene")
 	_clear_compare_button = _clear_all_dialog.add_button("Clear Comparison", false, "compare")
 	for button: Button in [_clear_compare_button, _clear_scene_button, _clear_global_button]:
-		_accent_button(button)
+		RTGTheme.accent_button(button)
 	_clear_all_dialog.custom_action.connect(_on_clear_action)
 	_clear_all_button.pressed.connect(func() -> void:
 		_clear_scene_button.visible = _tuner.has_scene_section()
 		_clear_scene_button.text = "Clear Scene %s" % _tuner.scene_label()
-		_clear_compare_button.visible = not _tuner.autoload.layers.compared().is_empty()
+		_clear_compare_button.visible = not _tuner.core.layers.compared().is_empty()
 		_clear_all_dialog.reset_size()
 		_clear_all_dialog.popup_centered())
 	_clear_layer_dialog = _dialog("Clear Layer", "Reset Section", "")
 	_clear_layer_dialog.get_ok_button().visible = false
-	# Added right to left: Defaults, RTG (or Scene), Cancel.
-	_clear_layer_global = _clear_layer_dialog.add_button("Clear RTG", false, "global")
+	# Added right to left: Defaults, Global (or Scene), Cancel.
+	_clear_layer_global = _clear_layer_dialog.add_button("Clear Global", false, "global")
 	_clear_layer_scene = _clear_layer_dialog.add_button("Clear Scene", false, "scene")
 	_clear_layer_defaults = _clear_layer_dialog.add_button("Set to Defaults", false, "defaults")
 	for button: Button in [_clear_layer_global, _clear_layer_scene, _clear_layer_defaults]:
-		_accent_button(button)
+		RTGTheme.accent_button(button)
 	_clear_layer_dialog.custom_action.connect(func(action: StringName) -> void:
 		_clear_layer_dialog.hide()
 		if String(action) == "defaults":
@@ -437,7 +387,7 @@ func _build_clear_all() -> void:
 
 ## A confirmation dialog in the tuner's look, added to the panel.
 func _dialog(base: String, title: String, text: String) -> ConfirmationDialog:
-	var dialog: ConfirmationDialog = named(ConfirmationDialog.new(), base)
+	var dialog: ConfirmationDialog = RTGWidgets.named(ConfirmationDialog.new(), base)
 	dialog.title = title
 	dialog.theme = theme
 	# Let the theme's dark rounded frame show instead of the window's own
@@ -450,20 +400,6 @@ func _dialog(base: String, title: String, text: String) -> ConfirmationDialog:
 		button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	add_child(dialog, true)
 	return dialog
-
-
-## A dialog button in the accent color.
-static func _accent_button(button: Button) -> void:
-	var accent: StyleBoxFlat = _pill(RTGTuner.ACCENT)
-	accent.content_margin_top = 4.0
-	accent.content_margin_bottom = 4.0
-	var accent_hover: StyleBoxFlat = accent.duplicate()
-	accent_hover.bg_color = RTGTuner.ACCENT.lightened(0.15)
-	button.add_theme_font_size_override("font_size", 13)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_stylebox_override("normal", accent)
-	button.add_theme_stylebox_override("hover", accent_hover)
-	button.add_theme_stylebox_override("pressed", accent_hover)
 
 
 func _on_clear_action(action: StringName) -> void:
@@ -482,7 +418,7 @@ func _on_clear_action(action: StringName) -> void:
 ## The session bar: Autosave, the Save button (lit while there are unsaved
 ## changes) and the scene whose Scene layers the sections edit.
 func _build_session_bar() -> void:
-	_autosave_check = named(CheckButton.new(), "Autosave")
+	_autosave_check = RTGWidgets.named(CheckButton.new(), "Autosave")
 	_autosave_check.text = "Autosave"
 	_autosave_check.add_theme_font_size_override("font_size", 12)
 	_autosave_check.focus_mode = Control.FOCUS_NONE
@@ -496,18 +432,18 @@ func _build_session_bar() -> void:
 			_tuner.save_now()
 		refresh_layers())
 	_session_bar.add_child(_autosave_check, true)
-	_save_button = named(Button.new(), "Save")
+	_save_button = RTGWidgets.named(Button.new(), "Save")
 	_save_button.text = "Save"
 	_save_button.focus_mode = Control.FOCUS_NONE
 	_save_button.tooltip_text = "Write the unsaved changes to rtg_config.ini (Ctrl+S)."
-	_style_mode_button(_save_button, 8.0)
+	RTGTheme.style_mode_button(_save_button, 8.0)
 	_save_button.add_theme_font_size_override("font_size", 12)
 	_save_button.pressed.connect(func() -> void: _tuner.save_now())
 	_session_bar.add_child(_save_button, true)
-	var spacer: Control = named(Control.new(), "Session Spacer")
+	var spacer: Control = RTGWidgets.named(Control.new(), "Session Spacer")
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_session_bar.add_child(spacer, true)
-	_scene_label = named(Label.new(), "Scene Name")
+	_scene_label = RTGWidgets.named(Label.new(), "Scene Name")
 	_scene_label.add_theme_font_size_override("font_size", 11)
 	_scene_label.modulate = Color(1.0, 1.0, 1.0, 0.6)
 	_scene_label.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -521,15 +457,15 @@ func _build_layer_controls() -> void:
 	for section_id: String in _section_headers:
 		var row: HBoxContainer = _section_headers[section_id]["row"]
 		var title: String = _settings.section_title(section_id)
-		var layer_strip: PanelContainer = named(PanelContainer.new(), section_id + " Layers")
-		layer_strip.add_theme_stylebox_override("panel", _strip_style())
+		var layer_strip: PanelContainer = RTGWidgets.named(PanelContainer.new(), section_id + " Layers")
+		layer_strip.add_theme_stylebox_override("panel", RTGTheme.strip_style())
 		layer_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var layer_row: HBoxContainer = named(HBoxContainer.new(), section_id + " Layers")
+		var layer_row: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), section_id + " Layers")
 		layer_row.add_theme_constant_override("separation", 0)
 		layer_strip.add_child(layer_row, true)
 		var layer_buttons: Dictionary = {}
 		for which: String in ["global", "scene"]:
-			var button: Button = _header_button(section_id + " " + which, which.substr(0, 1).to_upper())
+			var button: Button = RTGWidgets.header_button(section_id + " " + which, which.substr(0, 1).to_upper())
 			button.tooltip_text = ("Global: %s values for every scene." if which == "global"
 					else "Scene: %s values for this scene only. The first click copies Global.") % title
 			button.pressed.connect(func() -> void:
@@ -538,31 +474,31 @@ func _build_layer_controls() -> void:
 			layer_row.add_child(button, true)
 			layer_buttons[which] = button
 		row.add_child(layer_strip, true)
-		var compare_strip: PanelContainer = named(PanelContainer.new(), section_id + " Compare")
-		compare_strip.add_theme_stylebox_override("panel", _strip_style())
+		var compare_strip: PanelContainer = RTGWidgets.named(PanelContainer.new(), section_id + " Compare")
+		compare_strip.add_theme_stylebox_override("panel", RTGTheme.strip_style())
 		compare_strip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var compare: Button = _header_button(section_id + " Compare", "Compare")
+		var compare: Button = RTGWidgets.header_button(section_id + " Compare", "Compare")
 		compare.tooltip_text = ("Compare %s: moves it to the top and saves its values into the "
 				+ "slots 1-0 above, to switch between with the number keys.") % title
 		compare.toggled.connect(func(on: bool) -> void: _tuner.set_compared(section_id, on))
 		compare_strip.add_child(compare, true)
 		row.add_child(compare_strip, true)
-		var clear: Button = named(Button.new(), section_id + " Clear")
-		clear.icon = _icon("RotateLeft")
-		_style_icon_button(clear)
+		var clear: Button = RTGWidgets.named(Button.new(), section_id + " Clear")
+		clear.icon = RTGTheme.icon("RotateLeft")
+		RTGTheme.style_icon_button(clear)
 		clear.focus_mode = Control.FOCUS_NONE
 		clear.tooltip_text = ("Reset %s: clear its Scene values (back to Global), "
 				+ "or its Global values (back to the project settings), or set it to defaults.") % title
 		clear.pressed.connect(func() -> void:
 			_clear_layer_section = section_id
-			var scene: bool = _tuner.autoload.layers.layer(section_id) == "scene"
+			var scene: bool = _tuner.core.layers.layer(section_id) == "scene"
 			_clear_layer_scene.visible = scene
 			_clear_layer_global.visible = not scene
 			_clear_layer_defaults.visible = not scene
 			_clear_layer_dialog.dialog_text = ("%s uses this scene's values.\n\n"
 					+ "Clear Scene: revert to Global.") % title if scene \
 					else ("%s uses the Global values.\n\n"
-					+ "Clear RTG: revert to the project settings.\n"
+					+ "Clear Global: revert to the project settings.\n"
 					+ "Set to Defaults: set every value to its default.") % title
 			_clear_layer_dialog.reset_size()
 			_clear_layer_dialog.popup_centered())
@@ -577,22 +513,22 @@ func _build_layer_controls() -> void:
 ## a filled one loads it; Ctrl+click overwrites, Alt+click erases. Each slot shows the GPU time
 ## measured while it was on screen.
 func _build_compare_bar() -> void:
-	_compare_bar = named(PanelContainer.new(), "Compare")
-	_compare_bar.add_theme_stylebox_override("panel", _section_style())
+	_compare_bar = RTGWidgets.named(PanelContainer.new(), "Compare")
+	_compare_bar.add_theme_stylebox_override("panel", RTGTheme.section_style())
 	var frame: Node = _rtg_scroll.get_parent()
 	frame.add_child(_compare_bar, true)
 	frame.move_child(_compare_bar, _rtg_scroll.get_index() + 1)
-	var box: VBoxContainer = named(VBoxContainer.new(), "Compare")
+	var box: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), "Compare")
 	box.add_theme_constant_override("separation", 2)
 	_compare_bar.add_child(box, true)
-	var caption_row: HBoxContainer = named(HBoxContainer.new(), "Compare Caption")
+	var caption_row: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), "Compare Caption")
 	caption_row.add_theme_constant_override("separation", 8)
 	box.add_child(caption_row, true)
-	var caption: Label = named(Label.new(), "Compare Caption")
+	var caption: Label = RTGWidgets.named(Label.new(), "Compare Caption")
 	caption.text = "Compare"
 	caption.add_theme_font_size_override("font_size", 14)
 	caption_row.add_child(caption, true)
-	var help: Label = named(Label.new(), "Compare Help")
+	var help: Label = RTGWidgets.named(Label.new(), "Compare Help")
 	help.text = "Click a slot to load it, or to save into an empty one.\n" \
 			+ "Ctrl+click saves over it, Alt+click erases it.\n" \
 			+ "Keys 1-0 load, Ctrl+1-0 save, Tab/Shift+Tab rotates through profiles."
@@ -602,21 +538,21 @@ func _build_compare_bar() -> void:
 	help.size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 	help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	caption_row.add_child(help, true)
-	var slots: HBoxContainer = named(HBoxContainer.new(), "Compare Slots")
+	var slots: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), "Compare Slots")
 	slots.add_theme_constant_override("separation", 0)
 	box.add_child(slots, true)
 	for slot: int in RTGLayers.SLOTS:
-		var cell: VBoxContainer = named(VBoxContainer.new(), "Compare Slot %d" % slot)
+		var cell: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), "Compare Slot %d" % slot)
 		cell.add_theme_constant_override("separation", 0)
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var button: Button = _header_button("Compare Slot %d" % slot, str(slot))
+		var button: Button = RTGWidgets.header_button("Compare Slot %d" % slot, str(slot))
 		button.add_theme_font_size_override("font_size", 13)
 		button.tooltip_text = ("Slot %d: click to save the compared sections' values here, "
 				+ "or to load them once saved. Ctrl+click saves over it, Alt+click erases it. "
 				+ "The %d key loads it, Ctrl+%d saves into it.") \
 				% [slot, slot, slot]
 		button.pressed.connect(func() -> void:
-			var layers: RTGLayers = _tuner.autoload.layers
+			var layers: RTGLayers = _tuner.core.layers
 			if Input.is_key_pressed(KEY_ALT):
 				_tuner.erase_slot(slot)
 			elif Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) \
@@ -626,7 +562,7 @@ func _build_compare_bar() -> void:
 				_tuner.load_slot(slot)
 			refresh_layers())
 		cell.add_child(button, true)
-		var time: Label = named(Label.new(), "Compare Slot %d Time" % slot)
+		var time: Label = RTGWidgets.named(Label.new(), "Compare Slot %d Time" % slot)
 		time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		time.add_theme_font_size_override("font_size", 9)
 		time.modulate = Color(1.0, 1.0, 1.0, 0.6)
@@ -643,7 +579,7 @@ func _build_compare_bar() -> void:
 func refresh_compare() -> void:
 	if _tuner == null or _compare_box == null:
 		return
-	var compared: Array[String] = _tuner.autoload.layers.compared()
+	var compared: Array[String] = _tuner.core.layers.compared()
 	var anchor: int = _compare_box.get_index() + 1
 	for section_id: String in _section_nodes:
 		var nodes: Dictionary = _section_nodes[section_id]
@@ -683,7 +619,7 @@ func _tidy_separators() -> void:
 			if control is HSeparator and control.name.begins_with("Section"):
 				control.visible = previous != null and not (previous is HSeparator)
 				# The line under the compared sections marks where they end.
-				_set_thick(control, previous != null and previous == _compare_box)
+				RTGTheme.set_thick(control, previous != null and previous == _compare_box)
 			if control.visible:
 				previous = control
 
@@ -698,21 +634,6 @@ func refresh_slot_times() -> void:
 		time.text = "%.2f" % ms if ms >= 0.0 else " "
 
 
-## A small mode button for a section header's strips.
-func _header_button(base: String, text: String) -> Button:
-	var button: Button = named(Button.new(), base)
-	button.text = text
-	button.toggle_mode = true
-	button.focus_mode = Control.FOCUS_NONE
-	_style_mode_button(button, 3.0)
-	button.add_theme_font_size_override("font_size", 11)
-	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		var box: StyleBox = button.get_theme_stylebox(state)
-		box.content_margin_top = 1.0
-		box.content_margin_bottom = 1.0
-	return button
-
-
 ## Shows each section's layer and Compare state, the comparison's slots, the
 ## Save button and the scene name. A layer or slot button is filled when
 ## selected (a slot only while the compared sections still have its values),
@@ -720,7 +641,7 @@ func _header_button(base: String, text: String) -> Button:
 func refresh_layers() -> void:
 	if _tuner == null:
 		return
-	var layers: RTGLayers = _tuner.autoload.layers
+	var layers: RTGLayers = _tuner.core.layers
 	var has_scene: bool = _tuner.has_scene_section()
 	for section_id: String in _layer_controls:
 		var controls: Dictionary = _layer_controls[section_id]
@@ -729,19 +650,19 @@ func refresh_layers() -> void:
 		var scene_button: Button = controls["layers"]["scene"]
 		global_button.set_pressed_no_signal(which == "global")
 		scene_button.set_pressed_no_signal(which == "scene")
-		_set_has_data(global_button, true)
-		_set_has_data(scene_button, layers.has_scene_layer(section_id))
+		RTGTheme.set_has_data(global_button, true)
+		RTGTheme.set_has_data(scene_button, layers.has_scene_layer(section_id))
 		scene_button.disabled = not has_scene
 		var compare: Button = controls["compare"]
 		compare.set_pressed_no_signal(layers.is_compared(section_id))
-		_set_has_data(compare, true)
+		RTGTheme.set_has_data(compare, true)
 	if _compare_bar != null:
 		_compare_bar.visible = not layers.compared().is_empty()
 		var selected: int = layers.selected_slot() if _compare_bar.visible else -1
 		for slot: int in _compare_slots:
 			var button: Button = _compare_slots[slot]["button"]
 			button.set_pressed_no_signal(slot == selected)
-			_set_has_data(button, layers.has_slot(slot))
+			RTGTheme.set_has_data(button, layers.has_slot(slot))
 		refresh_slot_times()
 	if _save_button != null:
 		_save_button.disabled = _tuner.persist or not layers.has_unsaved()
@@ -751,12 +672,6 @@ func refresh_layers() -> void:
 		_scene_label.tooltip_text = ("Scene buttons save values for %s." % layers.scene_id) \
 				if has_scene else ("This scene has no file or apply_scene() id, "
 				+ "so its sections only have Global values.")
-
-
-## White text on a button that holds values, grey on an empty one.
-static func _set_has_data(button: Button, has_data: bool) -> void:
-	button.add_theme_color_override("font_color",
-			Color(1.0, 1.0, 1.0, 0.95 if has_data else 0.3))
 
 
 ## Updates the hotkey button's label from the stored binding.
@@ -788,11 +703,11 @@ func add_extra_control(control: Control) -> void:
 ## header. Returns the content box to fill; its "header" meta is the button,
 ## "header_row" the row it sits in (where a section's controls go).
 func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
-	var section: VBoxContainer = named(VBoxContainer.new(), title + " Section")
+	var section: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), title + " Section")
 	section.add_theme_constant_override("separation", 4)
-	var header_row: HBoxContainer = named(HBoxContainer.new(), title + " Header")
+	var header_row: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), title + " Header")
 	header_row.add_theme_constant_override("separation", 4)
-	var header: Button = named(Button.new(), title + " Expand")
+	var header: Button = RTGWidgets.named(Button.new(), title + " Expand")
 	header.focus_mode = Control.FOCUS_NONE
 	header.flat = true
 	header.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -800,9 +715,9 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	header.clip_text = true
 	header.tooltip_text = title
 	header.text = ("▸ " if collapsed else "▾ ") + title
-	var frame: PanelContainer = named(PanelContainer.new(), title)
-	frame.add_theme_stylebox_override("panel", _section_style())
-	var content: VBoxContainer = named(VBoxContainer.new(), title)
+	var frame: PanelContainer = RTGWidgets.named(PanelContainer.new(), title)
+	frame.add_theme_stylebox_override("panel", RTGTheme.section_style())
+	var content: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), title)
 	content.add_theme_constant_override("separation", 4)
 	content.set_meta("header", header)
 	content.set_meta("header_row", header_row)
@@ -822,258 +737,14 @@ func _collapsible(title: String, collapsed: bool = false) -> VBoxContainer:
 	return content
 
 
-## The darker panel under a section's rows.
-static func _section_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.22)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 6.0
-	style.content_margin_top = 6.0
-	style.content_margin_bottom = 6.0
-	return style
-
-
-## A framed group of rows inside a section, captioned `title` in small
-## capitals: related rows that belong together but need no collapsing.
-## Returns the box to fill.
-func _group(parent: Container, title: String) -> VBoxContainer:
-	var frame: PanelContainer = named(PanelContainer.new(), title + " Group")
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1.0, 1.0, 1.0, 0.03)
-	style.border_color = Color(1.0, 1.0, 1.0, 0.14)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 8.0
-	style.content_margin_right = 6.0
-	style.content_margin_top = 4.0
-	style.content_margin_bottom = 6.0
-	frame.add_theme_stylebox_override("panel", style)
-	parent.add_child(frame, true)
-	var box: VBoxContainer = named(VBoxContainer.new(), title + " Group")
-	box.add_theme_constant_override("separation", 4)
-	frame.add_child(box, true)
-	var caption: Label = named(Label.new(), title + " Caption")
-	caption.text = title.to_upper()
-	caption.add_theme_font_size_override("font_size", 10)
-	caption.modulate = Color(1.0, 1.0, 1.0, 0.5)
-	box.add_child(caption, true)
-	return box
-
-
-## Names `node` "<Base><Type>" from free text or a key ("Save scope" ->
-## "SaveScopeHBox", "light_energy" -> "LightEnergySlider"). Returns the node.
-static func named(node: Node, base: String) -> Node:
-	var words: PackedStringArray = base.replace("_", " ").replace("/", " ").split(" ", false)
-	var pascal: String = ""
-	for word: String in words:
-		var clean: String = ""
-		for c: String in word:
-			if (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9"):
-				clean += c
-		if not clean.is_empty():
-			pascal += clean[0].to_upper() + clean.substr(1)
-	node.name = pascal + _TYPE_SUFFIX.get(node.get_class(), node.get_class())
-	return node
-
-
 # --- Build helpers ---------------------------------------------------------
 
 
-## A fainter, thinner line between row groups within a section.
-func _add_group_separator(parent: Container) -> HSeparator:
-	var sep: HSeparator = named(HSeparator.new(), "Group")
-	sep.modulate = Color(1.0, 1.0, 1.0, 0.22)
-	sep.add_theme_constant_override("separation", 2)
-	parent.add_child(sep, true)
-	return sep
-
-
 func _add_separator() -> HSeparator:
-	var sep: HSeparator = named(HSeparator.new(), "Section")
+	var sep: HSeparator = RTGWidgets.named(HSeparator.new(), "Section")
 	sep.modulate = Color(1.0, 1.0, 1.0, 0.35)
 	_sections_parent.add_child(sep, true)
 	return sep
-
-
-## Draws `sep` as a heavier line than the theme's, or (`thick` false) as the
-## theme's own again.
-static func _set_thick(sep: HSeparator, thick: bool) -> void:
-	if not thick:
-		sep.remove_theme_stylebox_override("separator")
-		sep.remove_theme_constant_override("separation")
-		return
-	var line: StyleBoxLine = ThemeDB.get_default_theme().get_stylebox(&"separator", &"HSeparator").duplicate()
-	line.thickness = THICK_LINE
-	sep.add_theme_stylebox_override("separator", line)
-	sep.add_theme_constant_override("separation", THICK_LINE + 4)
-
-
-func _add_row(parent: Container, label_text: String, control: Control,
-		trailing: Control = null, name_base: String = "") -> HBoxContainer:
-	var base: String = name_base if not name_base.is_empty() else label_text
-	var row: HBoxContainer = named(HBoxContainer.new(), base)
-	named(control, base)
-	row.add_theme_constant_override("separation", 8)
-	# A RichTextLabel so the row can switch to italics (BBCode [i]) while its
-	# value is off its default; it wraps long labels at its minimum width.
-	var label: RichTextLabel = named(RichTextLabel.new(), base)
-	label.bbcode_enabled = true
-	label.fit_content = true
-	label.scroll_active = false
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_size_override("normal_font_size", 12)
-	label.add_theme_font_size_override("italics_font_size", 12)
-	label.custom_minimum_size = Vector2(140.0, 0.0)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	label.set_meta("plain_text", label_text)
-	_set_label_italic(label, false)
-	row.add_child(label, true)
-	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(control, true)
-	# Check rows: clicking the label toggles the button too (the label is
-	# otherwise dead space next to a small checkbox).
-	if control is BaseButton and (control as BaseButton).toggle_mode:
-		label.mouse_filter = Control.MOUSE_FILTER_STOP
-		label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		label.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed \
-					and event.button_index == MOUSE_BUTTON_LEFT:
-				var button: BaseButton = control as BaseButton
-				button.button_pressed = not button.button_pressed
-		)
-	if trailing != null:
-		named(trailing, base + " Value")
-		trailing.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(trailing, true)
-	parent.add_child(row, true)
-	return row
-
-
-## Makes the row's label clickable: clicking it runs the reset callable.
-## Only for value rows — toggle rows must not get this, or the reset would
-## undo the toggle on the same click.
-func _make_resettable(row: HBoxContainer, reset: Callable) -> void:
-	var label: RichTextLabel = row.get_child(0) as RichTextLabel
-	label.mouse_filter = Control.MOUSE_FILTER_STOP
-	label.tooltip_text = "Click to reset to default"
-	label.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	label.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed \
-				and event.button_index == MOUSE_BUTTON_LEFT:
-			reset.call()
-	)
-
-
-## Standard slider row: value readout on the right, label click resets.
-## Clicking the readout turns it into a field to type a value in (Enter or
-## clicking away applies it, clamped to the slider's range; Esc cancels).
-## With `apply_on_release`, a drag only moves the readout and the value is
-## applied once when the drag ends — for settings whose every write costs
-## engine work (buffer reallocation, cascade or pipeline rebuilds). Clicks on
-## the track and wheel steps still apply immediately: they are single writes.
-func _slider_row(parent: Container, label_text: String, slider: HSlider,
-		on_change: Callable, reset: Callable, apply_on_release: bool = false,
-		name_base: String = "") -> HBoxContainer:
-	var value_label := Label.new()
-	value_label.add_theme_font_size_override("font_size", 12)
-	value_label.custom_minimum_size = Vector2(44.0, 0.0)
-	value_label.text = String.num(slider.value, 4)
-	var readout := HBoxContainer.new()
-	readout.add_child(value_label)
-	readout.add_child(_value_editor(slider, value_label))
-	# Lambdas capture locals by value: a one-element array is shared state.
-	var dragging: Array[bool] = [false]
-	if apply_on_release:
-		slider.drag_started.connect(func() -> void: dragging[0] = true)
-		slider.drag_ended.connect(func(value_changed: bool) -> void:
-			dragging[0] = false
-			if value_changed:
-				on_change.call(slider.value)
-		)
-	slider.value_changed.connect(func(value: float) -> void:
-		value_label.text = String.num(value, 4)
-		if not dragging[0]:
-			on_change.call(value)
-	)
-	# The readout is updated together with the slider by row refreshers.
-	slider.set_meta("value_label", value_label)
-	var row: HBoxContainer = _add_row(parent, label_text, slider, readout, name_base)
-	_make_resettable(row, reset)
-	# While the mouse hovers a slider, the wheel adjusts it (and is consumed,
-	# so the panel doesn't scroll instead).
-	slider.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
-			var direction: float = 0.0
-			if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-				direction = 1.0
-			elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				direction = -1.0
-			if direction != 0.0:
-				var wheel_step: float = maxf(slider.step, (slider.max_value - slider.min_value) * 0.01)
-				slider.value = clampf(slider.value + direction * wheel_step,
-						slider.min_value, slider.max_value)
-				get_viewport().set_input_as_handled()
-	)
-	return row
-
-
-## The field that replaces `value_label` while a value is typed, hidden
-## until the label is clicked.
-func _value_editor(slider: HSlider, value_label: Label) -> LineEdit:
-	var field := LineEdit.new()
-	field.visible = false
-	field.custom_minimum_size = value_label.custom_minimum_size
-	field.add_theme_font_size_override("font_size", 12)
-	field.select_all_on_focus = true
-	value_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	value_label.mouse_default_cursor_shape = Control.CURSOR_IBEAM
-	value_label.tooltip_text = "Click to type a value"
-	var finish: Callable = func(apply: bool) -> void:
-		if not field.visible:
-			return
-		field.visible = false
-		value_label.visible = true
-		var text: String = field.text.strip_edges()
-		if apply and text.is_valid_float():
-			slider.value = clampf(text.to_float(), slider.min_value, slider.max_value)
-		field.release_focus()
-	value_label.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed \
-				and event.button_index == MOUSE_BUTTON_LEFT:
-			field.text = value_label.text
-			value_label.visible = false
-			field.visible = true
-			field.grab_focus()
-			field.select_all()
-			value_label.accept_event()
-	)
-	field.text_submitted.connect(func(_text: String) -> void: finish.call(true))
-	field.focus_exited.connect(func() -> void: finish.call(true))
-	field.gui_input.connect(func(event: InputEvent) -> void:
-		var key: InputEventKey = event as InputEventKey
-		if key != null and key.pressed and key.keycode == KEY_ESCAPE:
-			finish.call(false)
-			field.accept_event()
-	)
-	return field
-
-
-func _toggle_row(parent: Container, label: String, getter: Callable, setter: Callable) -> CheckButton:
-	var check := CheckButton.new()
-	check.focus_mode = Control.FOCUS_NONE
-	check.button_pressed = bool(getter.call())
-	check.toggled.connect(func(on: bool) -> void: setter.call(on))
-	_add_row(parent, label, check)
-	return check
-
-
-func _clear_children(node: Node) -> void:
-	for child: Node in node.get_children():
-		node.remove_child(child)
-		child.queue_free()
 
 
 func _number(value: Variant, fallback: float) -> float:
@@ -1091,9 +762,9 @@ func _build_family_section(box: VBoxContainer, meta: Dictionary) -> void:
 	# A mode strip, not tabs: exactly one member is active, so the members sit
 	# in one rounded bar with the active one filled in
 	# ( None | SSAO (built-in) | CORTAO | [XeGTAO] ).
-	var strip: PanelContainer = named(PanelContainer.new(), meta["id"] + " Modes")
-	strip.add_theme_stylebox_override("panel", _strip_style())
-	var row: HBoxContainer = named(HBoxContainer.new(), meta["id"] + " Modes")
+	var strip: PanelContainer = RTGWidgets.named(PanelContainer.new(), meta["id"] + " Modes")
+	strip.add_theme_stylebox_override("panel", RTGTheme.strip_style())
+	var row: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), meta["id"] + " Modes")
 	row.add_theme_constant_override("separation", 0)
 	strip.add_child(row, true)
 	# One group per selector: sharing one across sections would let a scope
@@ -1104,16 +775,16 @@ func _build_family_section(box: VBoxContainer, meta: Dictionary) -> void:
 	for i: int in ids.size():
 		var id: String = ids[i]
 		if i > 0:
-			var divider: VSeparator = named(VSeparator.new(), id + " Mode")
+			var divider: VSeparator = RTGWidgets.named(VSeparator.new(), id + " Mode")
 			divider.modulate = Color(1.0, 1.0, 1.0, 0.25)
 			row.add_child(divider, true)
-		var button: Button = named(Button.new(), id)
+		var button: Button = RTGWidgets.named(Button.new(), id)
 		button.text = "None" if id == "disabled" else _effects.get_title(family, id)
 		button.toggle_mode = true
 		button.button_group = group
 		button.focus_mode = Control.FOCUS_NONE
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_style_mode_button(button)
+		RTGTheme.style_mode_button(button)
 		# toggled (not pressed) so programmatic selection also routes here;
 		# the ButtonGroup's deactivation of the old member passes on: false.
 		button.toggled.connect(func(on: bool) -> void:
@@ -1122,10 +793,10 @@ func _build_family_section(box: VBoxContainer, meta: Dictionary) -> void:
 		row.add_child(button, true)
 		buttons[id] = button
 	box.add_child(strip, true)
-	var rows_box: VBoxContainer = named(VBoxContainer.new(), meta["id"] + " Rows")
+	var rows_box: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), meta["id"] + " Rows")
 	rows_box.add_theme_constant_override("separation", 4)
 	box.add_child(rows_box, true)
-	var hint: Label = named(Label.new(), meta["id"] + " Hint")
+	var hint: Label = RTGWidgets.named(Label.new(), meta["id"] + " Hint")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 11)
 	hint.modulate = Color(1.0, 1.0, 1.0, 0.65)
@@ -1136,49 +807,6 @@ func _build_family_section(box: VBoxContainer, meta: Dictionary) -> void:
 	_on_family_selection_changed(family)
 
 
-## The mode strip's rounded frame.
-static func _strip_style() -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.0, 0.0, 0.0, 0.35)
-	style.border_color = Color(1.0, 1.0, 1.0, 0.25)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(2.0)
-	return style
-
-
-## Mode strip buttons: flat text, the active member a filled pill.
-static func _style_mode_button(button: Button, pad: float = 6.0) -> void:
-	var empty := StyleBoxEmpty.new()
-	empty.content_margin_left = pad
-	empty.content_margin_right = pad
-	empty.content_margin_top = 3.0
-	empty.content_margin_bottom = 3.0
-	var hover: StyleBoxFlat = _pill(Color(1.0, 1.0, 1.0, 0.08), pad)
-	var active: StyleBoxFlat = _pill(Color(0.26, 0.48, 0.85, 0.9), pad)
-	button.add_theme_stylebox_override("normal", empty)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", active)
-	button.add_theme_stylebox_override("hover_pressed", active)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	button.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.7))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
-	button.add_theme_font_size_override("font_size", SELECTOR_FONT_SIZE)
-
-
-static func _pill(color: Color, pad: float = 6.0) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(4)
-	style.content_margin_left = pad
-	style.content_margin_right = pad
-	style.content_margin_top = 3.0
-	style.content_margin_bottom = 3.0
-	return style
-
-
 ## A plain section: sub-scopes (when the interface declared more than one)
 ## get a selector bound to the persisted scope preference; rows render with
 ## their gate handling.
@@ -1187,15 +815,15 @@ func _build_section(box: VBoxContainer, meta: Dictionary) -> void:
 	var scopes: Array = meta["scopes"]
 	if scopes.size() > 1:
 		_sections_parent = box
-		var grid: GridContainer = named(GridContainer.new(), section_id + " Scopes")
+		var grid: GridContainer = RTGWidgets.named(GridContainer.new(), section_id + " Scopes")
 		grid.columns = 2
 		# One group per selector: sharing one across sections would let a
 		# selection here deactivate another section's selector.
 		var group := ButtonGroup.new()
 		for scope: Dictionary in scopes:
 			var scope_id: String = scope["id"]
-			var button: Button = named(Button.new(), scope_id)
-			button.add_theme_font_size_override("font_size", SELECTOR_FONT_SIZE)
+			var button: Button = RTGWidgets.named(Button.new(), scope_id)
+			button.add_theme_font_size_override("font_size", RTGTheme.SELECTOR_FONT_SIZE)
 			button.text = scope["title"]
 			button.toggle_mode = true
 			button.button_group = group
@@ -1208,14 +836,14 @@ func _build_section(box: VBoxContainer, meta: Dictionary) -> void:
 					_rebuild_scope_rows(section_id))
 			grid.add_child(button, true)
 		box.add_child(grid, true)
-		var rows_box: VBoxContainer = named(VBoxContainer.new(), section_id + " Rows")
+		var rows_box: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), section_id + " Rows")
 		rows_box.add_theme_constant_override("separation", 4)
 		box.add_child(rows_box, true)
 		_scoped_rows[section_id] = {"rows_box": rows_box, "meta": meta}
 		_rebuild_scope_rows(section_id)
 		_sections_parent = _box
 		return
-	var rows_box: VBoxContainer = named(VBoxContainer.new(), section_id + " Rows")
+	var rows_box: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), section_id + " Rows")
 	rows_box.add_theme_constant_override("separation", 4)
 	box.add_child(rows_box, true)
 	_render_scope_rows(rows_box, _visible_rows(meta, _settings.get_scope(section_id)))
@@ -1228,7 +856,7 @@ func _rebuild_scope_rows(section_id: String) -> void:
 	if state.is_empty():
 		return
 	var rows_box: VBoxContainer = state["rows_box"]
-	_clear_children(rows_box)
+	RTGWidgets.clear_children(rows_box)
 	_render_scope_rows(rows_box, _visible_rows(state["meta"],
 			_settings.get_scope(section_id)))
 
@@ -1282,7 +910,7 @@ func _render_scope_rows(parent: Container, rows: Array) -> void:
 			open.append([chain[index], block])
 			target = block
 		if new_group:
-			_add_group_separator(target)
+			RTGWidgets.group_separator(target)
 		var shown: Dictionary = row
 		if row.get("note", "") == "restart":
 			shown = row.duplicate()
@@ -1312,7 +940,7 @@ static func _gate_chain(row: Dictionary, gate_rows: Dictionary) -> Array[String]
 ## A block of rows shown only while `gate` is on, added to `blocks` (every
 ## block the gate toggle shows and hides).
 func _gated_block(gate: Dictionary, blocks: Array[VBoxContainer]) -> VBoxContainer:
-	var block: VBoxContainer = named(VBoxContainer.new(), gate["key"] + " Gated")
+	var block: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), gate["key"] + " Gated")
 	block.add_theme_constant_override("separation", 4)
 	block.visible = bool(_settings.get_value(gate["source"], gate["key"]))
 	blocks.append(block)
@@ -1331,7 +959,7 @@ func _render_gate(parent: Container, blocks: Array[VBoxContainer], gate: Diction
 		_settings.set_value(source, key, on)
 		for block: VBoxContainer in blocks:
 			block.visible = on)
-	var row_box: HBoxContainer = _add_row(parent, gate["label"], check, null, key)
+	var row_box: HBoxContainer = RTGWidgets.add_row(parent, gate["label"], check, null, key)
 	_attach_doc(row_box.get_child(0) as Control, source, key)
 	_register_refresher(check, func() -> void:
 		var on: bool = bool(_settings.get_value(source, key))
@@ -1425,7 +1053,7 @@ func _doc_tooltip(source: String, key: String, hint: String) -> String:
 	var ref: Dictionary = provider.doc_ref(key)
 	var entry: Dictionary = provider.schema_entry(key)
 	var parts: PackedStringArray = []
-	var width: int = RTGDocs.WRAP
+	var width: int = RTGUtil.WRAP
 	if not ref.is_empty():
 		var cls: String = ref["class"]
 		var member: String = ref["member"]
@@ -1443,16 +1071,16 @@ func _doc_tooltip(source: String, key: String, hint: String) -> String:
 			var text: String = documented.get(str(values[i]), "")
 			if not text.is_empty():
 				option_lines.append("%s: %s" % [options[i], text])
-		width = RTGDocs.width_for(description + "\n".join(option_lines))
+		width = RTGUtil.width_for(description + "\n".join(option_lines))
 		if not description.is_empty():
-			parts.append(RTGDocs.wrap(description, "", width))
+			parts.append(RTGUtil.wrap(description, "", width))
 		var wrapped: PackedStringArray = []
 		for line: String in option_lines:
-			wrapped.append(RTGDocs.wrap(line, "    ", width))
+			wrapped.append(RTGUtil.wrap(line, "    ", width))
 		if not wrapped.is_empty():
 			parts.append("\n".join(wrapped))
 	if bool(entry.get("restart", false)):
-		parts.append(RTGDocs.wrap(RESTART_MARK + " " + RESTART_TEXT, "", width))
+		parts.append(RTGUtil.wrap(RESTART_MARK + " " + RESTART_TEXT, "", width))
 	if not hint.is_empty():
 		parts.append(hint)
 	return "\n\n".join(parts)
@@ -1498,16 +1126,7 @@ func _section_modified(meta: Dictionary) -> bool:
 ## The label turns italic while the value differs from the default a label
 ## click restores, and upright again once it matches.
 func _update_row_state(state: Dictionary) -> void:
-	_set_label_italic(state["label"], _settings.is_modified(state["source"], state["key"]))
-
-
-## Sets a row label's BBCode from its plain text, in italics or not.
-static func _set_label_italic(label: RichTextLabel, italic: bool) -> void:
-	var plain: String = label.get_meta("plain_text", "")
-	var escaped: String = plain.replace("[", "[lb]")
-	var text: String = "[i]%s[/i]" % escaped if italic else escaped
-	if label.text != text:
-		label.text = text
+	RTGWidgets.set_label_italic(state["label"], _settings.is_modified(state["source"], state["key"]))
 
 
 ## Updates a slider's value readout (also called by row refreshers, which
@@ -1529,7 +1148,7 @@ func _add_float_row(parent: Container, row: Dictionary) -> void:
 	slider.value = _number(_settings.get_value(source, key), float(row["min"]))
 	slider.custom_minimum_size = Vector2(100.0, 16.0)
 	slider.focus_mode = Control.FOCUS_NONE
-	var row_box: HBoxContainer = _slider_row(parent, row["label"], slider,
+	var row_box: HBoxContainer = RTGWidgets.slider_row(parent, row["label"], slider,
 		func(value: float) -> void: _settings.set_value(source, key, value),
 		func() -> void:
 			_settings.reset(source, key)
@@ -1554,7 +1173,7 @@ func _add_int_row(parent: Container, row: Dictionary) -> void:
 	slider.value = _number(_settings.get_value(source, key), float(row["min"]))
 	slider.custom_minimum_size = Vector2(100.0, 16.0)
 	slider.focus_mode = Control.FOCUS_NONE
-	var row_box: HBoxContainer = _slider_row(parent, row["label"], slider,
+	var row_box: HBoxContainer = RTGWidgets.slider_row(parent, row["label"], slider,
 		func(value: float) -> void: _settings.set_value(source, key, int(value)),
 		func() -> void:
 			_settings.reset(source, key)
@@ -1578,7 +1197,7 @@ func _add_bool_row(parent: Container, row: Dictionary) -> void:
 	check.toggled.connect(func(on: bool) -> void:
 		_settings.set_value(source, key, on)
 	)
-	var row_box: HBoxContainer = _add_row(parent, row["label"], check, null, key)
+	var row_box: HBoxContainer = RTGWidgets.add_row(parent, row["label"], check, null, key)
 	_track_setting_row(row_box, source, key)
 	_register_refresher(check, func() -> void:
 		check.set_pressed_no_signal(bool(_settings.get_value(source, key))))
@@ -1596,9 +1215,9 @@ func _add_color_row(parent: Container, row: Dictionary) -> void:
 	picker.color_changed.connect(func(color: Color) -> void:
 		_settings.set_value(source, key, color)
 	)
-	var row_box: HBoxContainer = _add_row(parent, row["label"], picker, null, key)
+	var row_box: HBoxContainer = RTGWidgets.add_row(parent, row["label"], picker, null, key)
 	_track_setting_row(row_box, source, key)
-	_make_resettable(row_box, func() -> void:
+	RTGWidgets.make_resettable(row_box, func() -> void:
 		_settings.reset(source, key)
 		var current: Variant = _settings.get_value(source, key)
 		if current is Color:
@@ -1631,9 +1250,9 @@ func _add_enum_row(parent: Container, row: Dictionary) -> void:
 	select.item_selected.connect(func(index: int) -> void:
 		_settings.set_value(source, key, values[index])
 	)
-	var row_box: HBoxContainer = _add_row(parent, row["label"], select, null, key)
+	var row_box: HBoxContainer = RTGWidgets.add_row(parent, row["label"], select, null, key)
 	_track_setting_row(row_box, source, key)
-	_make_resettable(row_box, func() -> void:
+	RTGWidgets.make_resettable(row_box, func() -> void:
 		_settings.reset(source, key)
 		var value: int = int(_number(_settings.get_value(source, key), 0.0))
 		var index: int = values.find(value)
@@ -1646,7 +1265,7 @@ func _add_enum_row(parent: Container, row: Dictionary) -> void:
 
 ## The legend for RESTART_MARK, under the sections.
 func _build_restart_legend() -> void:
-	var note: Label = named(Label.new(), "Restart Legend")
+	var note: Label = RTGWidgets.named(Label.new(), "Restart Legend")
 	note.text = RESTART_MARK + " " + RESTART_TEXT
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 11)
@@ -1677,7 +1296,7 @@ func _on_family_selection_changed(family: String) -> void:
 ## environment/rendering/project rows, or the selected module's rows).
 func _rebuild_family_rows(state: Dictionary) -> void:
 	var rows_box: VBoxContainer = state["rows_box"]
-	_clear_children(rows_box)
+	RTGWidgets.clear_children(rows_box)
 	var family: String = state["meta"]["family"]
 	var selected: String = _effects.get_effect(family)
 	var rows: Array = []
@@ -1687,10 +1306,10 @@ func _rebuild_family_rows(state: Dictionary) -> void:
 		if row.get("effect", "") != selected:
 			continue
 		rows.append(row)
-	RTGLog.debug("family rows rebuild: section=%s selected=%s rows=%d"
+	RTGUtil.debug("family rows rebuild: section=%s selected=%s rows=%d"
 			% [state["meta"]["id"], selected, rows.size()])
 	if rows.is_empty():
-		var note: Label = named(Label.new(), "No Parameters")
+		var note: Label = RTGWidgets.named(Label.new(), "No Parameters")
 		note.text = "No parameters for this effect."
 		note.add_theme_font_size_override("font_size", 12)
 		note.modulate = Color(1.0, 1.0, 1.0, 0.6)
@@ -1713,32 +1332,32 @@ func _on_effects_restored() -> void:
 ## The RTG Settings section at the top of the panel: the session options,
 ## then the Scene group (view toggles, debug views, camera and sun) and the
 ## Scopes group, set off from the tuning sections by a line.
-## The chevron line (------v------) and the RTG Settings drawer it opens
+## The chevron line (------v------) and the Render Tuner Settings drawer it opens
 ## under it; the line stays put, so the same click closes it again. The
 ## drawer scrolls on its own once it would take over half the screen.
 func _build_rtg_drawer(frame: VBoxContainer) -> void:
-	var handle: HBoxContainer = named(HBoxContainer.new(), "RTG Settings Handle")
+	var handle: HBoxContainer = RTGWidgets.named(HBoxContainer.new(), "RTG Settings Handle")
 	handle.add_theme_constant_override("separation", 6)
 	frame.add_child(handle, true)
-	_rtg_scroll = named(ScrollContainer.new(), "RTG Settings")
+	_rtg_scroll = RTGWidgets.named(ScrollContainer.new(), "RTG Settings")
 	_rtg_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_rtg_scroll.visible = false
 	frame.add_child(_rtg_scroll, true)
-	_rtg_drawer = named(PanelContainer.new(), "RTG Settings")
-	_rtg_drawer.add_theme_stylebox_override("panel", _section_style())
+	_rtg_drawer = RTGWidgets.named(PanelContainer.new(), "RTG Settings")
+	_rtg_drawer.add_theme_stylebox_override("panel", RTGTheme.section_style())
 	_rtg_drawer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rtg_drawer.minimum_size_changed.connect(_fit_rtg_drawer)
 	_rtg_scroll.add_child(_rtg_drawer, true)
 	# The whole band is the click target, lines and all; it brightens on hover.
 	handle.mouse_filter = Control.MOUSE_FILTER_STOP
 	handle.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	handle.tooltip_text = "RTG Settings: the overlay's own options, the scene view and the scopes."
+	handle.tooltip_text = "Render Tuner Settings: the overlay's own options, the scene view and the scopes."
 	handle.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed \
 				and event.button_index == MOUSE_BUTTON_LEFT:
 			_toggle_rtg_drawer()
 			handle.accept_event())
-	_rtg_chevron = named(Button.new(), "RTG Settings Expand")
+	_rtg_chevron = RTGWidgets.named(Button.new(), "RTG Settings Expand")
 	_rtg_chevron.flat = true
 	_rtg_chevron.focus_mode = Control.FOCUS_NONE
 	_rtg_chevron.mouse_filter = Control.MOUSE_FILTER_IGNORE  # The band takes the clicks.
@@ -1750,8 +1369,8 @@ func _build_rtg_drawer(frame: VBoxContainer) -> void:
 	_rtg_chevron.pressed.connect(_toggle_rtg_drawer)
 	var lines: Array[HSeparator] = []
 	for side: int in 2:
-		var line: HSeparator = named(HSeparator.new(), "RTG Settings Handle")
-		_set_thick(line, true)
+		var line: HSeparator = RTGWidgets.named(HSeparator.new(), "RTG Settings Handle")
+		RTGTheme.set_thick(line, true)
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		handle.add_child(line, true)
@@ -1767,7 +1386,7 @@ func _build_rtg_drawer(frame: VBoxContainer) -> void:
 	handle.mouse_exited.connect(highlight.bind(false))
 
 
-## Opens or closes the RTG Settings drawer.
+## Opens or closes the Render Tuner Settings drawer.
 func _toggle_rtg_drawer() -> void:
 	_rtg_scroll.visible = not _rtg_scroll.visible
 	_rtg_chevron.text = "▲" if _rtg_scroll.visible else "▼"
@@ -1783,24 +1402,24 @@ func _fit_rtg_drawer() -> void:
 
 
 func _build_rtg_settings() -> void:
-	var content: VBoxContainer = named(VBoxContainer.new(), "RTG Settings")
+	var content: VBoxContainer = RTGWidgets.named(VBoxContainer.new(), "RTG Settings")
 	content.add_theme_constant_override("separation", 4)
 	_rtg_drawer.add_child(content, true)
-	_rtg_options = named(VBoxContainer.new(), "RTG Options")
+	_rtg_options = RTGWidgets.named(VBoxContainer.new(), "RTG Options")
 	_rtg_options.add_theme_constant_override("separation", 4)
 	content.add_child(_rtg_options, true)
-	var scene_content: VBoxContainer = _group(content, "Scene")
-	_scene_box = named(VBoxContainer.new(), "SceneToggles")
+	var scene_content: VBoxContainer = RTGWidgets.group(content, "Scene")
+	_scene_box = RTGWidgets.named(VBoxContainer.new(), "SceneToggles")
 	_scene_box.add_theme_constant_override("separation", 4)
 	_build_scene_toggles()
 	scene_content.add_child(_scene_box, true)
 	_build_debug_rows(scene_content)
 	_build_camera_controls(scene_content)
-	_light_box = named(VBoxContainer.new(), "Sun")
+	_light_box = RTGWidgets.named(VBoxContainer.new(), "Sun")
 	_light_box.add_theme_constant_override("separation", 4)
 	scene_content.add_child(_light_box, true)
 	_build_light_controls(_light_box)
-	_scopes_box = _group(content, "Scopes")
+	_scopes_box = RTGWidgets.group(content, "Scopes")
 
 
 ## The debug views (Viewport debug draw and any other DEBUG_SECTION rows),
@@ -1815,25 +1434,25 @@ func _build_debug_rows(parent: VBoxContainer) -> void:
 
 
 func _build_scene_toggles() -> void:
-	_toggle_checks["textures"] = _toggle_row(_scene_box, "(T)extures",
+	_toggle_checks["textures"] = RTGWidgets.toggle_row(_scene_box, "(T)extures",
 		func() -> bool: return not _toggles.is_textures_off(),
 		func(on: bool) -> void: _toggles.set_textures_off(not on))
-	_toggle_checks["lighting"] = _toggle_row(_scene_box, "(L)ighting",
+	_toggle_checks["lighting"] = RTGWidgets.toggle_row(_scene_box, "(L)ighting",
 		func() -> bool: return not _toggles.is_lighting_off(),
 		func(on: bool) -> void: _toggles.set_lighting_off(not on))
-	_toggle_checks["sky"] = _toggle_row(_scene_box, "S(k)y",
+	_toggle_checks["sky"] = RTGWidgets.toggle_row(_scene_box, "S(k)y",
 		func() -> bool: return not _toggles.is_sky_off(),
 		func(on: bool) -> void: _toggles.set_sky_off(not on))
-	_toggle_checks["color"] = _toggle_row(_scene_box, "(C)olor",
+	_toggle_checks["color"] = RTGWidgets.toggle_row(_scene_box, "(C)olor",
 		func() -> bool: return not _toggles.is_color_off(),
 		func(on: bool) -> void: _toggles.set_color_off(not on))
-	_tip(_toggle_checks["textures"], "Off: every surface gets a flat white material, "
+	RTGWidgets.tip(_toggle_checks["textures"], "Off: every surface gets a flat white material, "
 			+ "to judge the lighting on its own (T).")
-	_tip(_toggle_checks["lighting"], "Off: every directional light (the sun) at energy 0, "
+	RTGWidgets.tip(_toggle_checks["lighting"], "Off: every directional light (the sun) at energy 0, "
 			+ "to see what the sky, ambient and other lights give (L).")
-	_tip(_toggle_checks["sky"], "Off: a black background, with the sky's ambient light "
+	RTGWidgets.tip(_toggle_checks["sky"], "Off: a black background, with the sky's ambient light "
 			+ "and reflections off (K).")
-	_tip(_toggle_checks["color"], "Off: saturation 0, to judge values without hue (C).")
+	RTGWidgets.tip(_toggle_checks["color"], "Off: saturation 0, to judge values without hue (C).")
 
 
 func _refresh_toggles() -> void:
@@ -1860,19 +1479,19 @@ func _build_camera_controls(parent: Container) -> void:
 	var fov_tip: String = "The fly camera's vertical field of view in degrees; the mouse " \
 			+ "wheel changes it too. Click the label for %d." % int(RTGFlyCamera.DEFAULT_FOV)
 	if fly != null:
-		_slider_row(parent, "Camera FOV", fov_slider,
+		RTGWidgets.slider_row(parent, "Camera FOV", fov_slider,
 			func(value: float) -> void: fly.adjust_fov(value),
 			func() -> void: fly.adjust_fov(RTGFlyCamera.DEFAULT_FOV))
-		_tip(fov_slider, fov_tip)
+		RTGWidgets.tip(fov_slider, fov_tip)
 		# Keep the slider in sync with mouse-wheel FOV changes.
 		fly.fov_changed.connect(func(f: float) -> void:
 			fov_slider.value = f
 		)
 	else:
-		_slider_row(parent, "Camera FOV", fov_slider,
+		RTGWidgets.slider_row(parent, "Camera FOV", fov_slider,
 			func(value: float) -> void: _camera.fov = value,
 			func() -> void: _camera.fov = RTGFlyCamera.DEFAULT_FOV)
-		_tip(fov_slider, fov_tip)
+		RTGWidgets.tip(fov_slider, fov_tip)
 
 
 ## The fly camera's rows work only while it is the view: idle while the game
@@ -1905,15 +1524,15 @@ func _build_light_controls(parent: Container) -> void:
 	_sun_elevation.custom_minimum_size = Vector2(120.0, 16.0)
 	_sun_elevation.focus_mode = Control.FOCUS_NONE
 
-	_slider_row(parent, "Sun azimuth", _sun_azimuth,
+	RTGWidgets.slider_row(parent, "Sun azimuth", _sun_azimuth,
 		func(_value: float) -> void: _update_sun(),
 		func() -> void: _sun_azimuth.value = _sun_home_azimuth)
-	_slider_row(parent, "Sun elevation", _sun_elevation,
+	RTGWidgets.slider_row(parent, "Sun elevation", _sun_elevation,
 		func(_value: float) -> void: _update_sun(),
 		func() -> void: _sun_elevation.value = _sun_home_elevation)
-	_tip(_sun_azimuth, "The sun's compass direction in degrees. Not saved: "
+	RTGWidgets.tip(_sun_azimuth, "The sun's compass direction in degrees. Not saved: "
 			+ "a look at the scene under another light. Click the label to go back.")
-	_tip(_sun_elevation, "The sun's height above the horizon in degrees (90 is overhead). "
+	RTGWidgets.tip(_sun_elevation, "The sun's height above the horizon in degrees (90 is overhead). "
 			+ "Not saved. Click the label to go back.")
 
 
@@ -1954,7 +1573,7 @@ func _build_module_note() -> void:
 			missing.append(_effects.get_title("ao", id))
 	if missing.is_empty():
 		return
-	var note: Label = named(Label.new(), "Missing Modules")
+	var note: Label = RTGWidgets.named(Label.new(), "Missing Modules")
 	var text: String = "Modules not installed: "
 	for i: int in missing.size():
 		if i > 0:

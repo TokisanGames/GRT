@@ -38,7 +38,7 @@ var settings: RTGSettings
 var effects: RTGEffects
 ## The shared scene toggles, created lazily on first use.
 var toggles: RTGSceneToggles
-## The overlay's own preferences (apply_at_start, persist, overlay_in_export,
+## The overlay's own preferences (apply_at_start, persist, export_overlay,
 ## hotkey). Stored in the ini's [global] settings.rtg dict.
 var prefs: RTGPrefs
 var store: RTGConfigStore
@@ -75,6 +75,8 @@ var _retarget_pending: Array[RTGIntegrationProvider] = []
 
 func _ready() -> void:
 	if not plugin_enabled():
+		set_process(false)
+		set_process_input(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	store = RTGConfigStore.new()
@@ -101,9 +103,9 @@ func _ready() -> void:
 	# tree, so seed the index with it. Events keep it current from here on.
 	index.seed(get_tree().root)
 	_seeded = true
-	# Input priority: this autoload must stay the LAST root child so its
-	# `_input` hotkey handler runs before any host node's `_input`.
-	get_tree().root.child_order_changed.connect(_reassert_order)
+	# The overlay hotkey: off with its input in an export without the overlay.
+	_update_hotkey_watch()
+	prefs.prefs_changed.connect(func(_key: String) -> void: _update_hotkey_watch())
 	RTGLog.debug("autoload ready: store=%s prefs=%s" % [store._path, prefs.serialize()])
 	# The boot scene is already in the tree by the time the autoload's _ready
 	# runs (Main::start adds it first), so no node_added event will fire for
@@ -238,6 +240,23 @@ func _run_reapply() -> void:
 		_apply_for_scene(current, tuner == null)
 
 
+## Watches for the overlay hotkey only where it can open or close the
+## overlay: an exported game with Export Overlay off and no session open gets
+## no `_input` calls and no root-order hook, which exist only for the hotkey.
+## Input priority: while watching, this autoload stays the LAST root child so
+## its `_input` runs before any host node's `_input`.
+func _update_hotkey_watch() -> void:
+	var on: bool = not RTGConfigStore.is_exported() or tuner != null \
+			or bool(prefs.get_value("export_overlay", false))
+	set_process_input(on)
+	var order: Signal = get_tree().root.child_order_changed
+	if on and not order.is_connected(_reassert_order):
+		order.connect(_reassert_order)
+		_reassert_order()
+	elif not on and order.is_connected(_reassert_order):
+		order.disconnect(_reassert_order)
+
+
 ## The overlay hotkey (default Alt+`, rebindable in the overlay). Detected in
 ## `_input` — the autoload keeps itself as the LAST root child so its `_input`
 ## runs before any host node's `_input`, which is what lets it survive games
@@ -254,8 +273,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if not prefs.matches_hotkey(key):
 		return
-	if RTGConfigStore.is_exported() and not bool(prefs.get_value("overlay_in_export", false)):
-		return  # Shipping build with the overlay disabled: ignore the hotkey.
 	if tuner == null:
 		open_tuner()
 	else:
@@ -274,7 +291,7 @@ static func plugin_enabled() -> bool:
 func open_tuner() -> void:
 	if tuner != null or store == null:
 		return
-	if RTGConfigStore.is_exported() and not bool(prefs.get_value("overlay_in_export", false)):
+	if RTGConfigStore.is_exported() and not bool(prefs.get_value("export_overlay", false)):
 		return
 	tuner = RTGTuner.new()
 	tuner.name = "RTGTuner"
@@ -292,6 +309,7 @@ func close_tuner() -> void:
 	tuner = null
 	session._closing = true
 	session.queue_free()
+	_update_hotkey_watch()
 	RTGLog.debug("tuner session closed")
 
 

@@ -2,7 +2,7 @@
 class_name RTGPrefs
 extends RefCounted
 ## The tuner overlay's own preferences, stored in the ini's [global]
-## settings.rtg dict — pause_game, apply_at_start, persist, overlay_in_export, the
+## settings.rtg dict — pause_game, apply_at_start, persist, export_overlay, the
 ## overlay hotkey and the video scopes (also used by the editor plugin):
 ## scopes shows or hides them all, scope_<id> turns one on, zebra draws
 ## stripes on the areas at 100%. These are the
@@ -19,7 +19,7 @@ const DEFAULTS: Dictionary = {
 	"pause_game": true,
 	"apply_at_start": true,
 	"persist": true,
-	"overlay_in_export": false,
+	"export_overlay": false,
 	"hotkey_key": KEY_QUOTELEFT,
 	"hotkey_mods": 2,
 	"scopes": false,
